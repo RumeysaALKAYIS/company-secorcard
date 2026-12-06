@@ -63,3 +63,8 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
   2026-12-06 — Severity: low — Recommendation: deterministik birim testi; dispose hatasını loglayıp
   sınıflandır — Deferred by: agent (ADR-0002), 2026-12-06, mevcut testler yeşil ve davranış kod
   gerekçesiyle güvence altında
+- **B-11** — Arayüz yazı tipi Inter (mockup) değil, sistem yazı tipi — Source: VERIFY 1 V-8, spec 0001,
+  2026-12-06 — Severity: low — Recommendation: Inter'i kendi sunucumuzdan sun (`@fontsource/inter`,
+  OFL-1.1 — yeni paket, insan onayı); Google Fonts'tan yükleme KVKK ve CSP açısından önerilmez —
+  Deferred by: agent (ADR-0002), 2026-12-06, yeni bağımlılık insan onayı ister; spec piksel
+  birebirliğini bağlayıcı saymaz

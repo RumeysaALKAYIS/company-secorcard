@@ -88,6 +88,11 @@
   `scripts/backend-tests.sh` ile çalışır, toplam 0 ise kırmızı — from plan 0001, 2026-12-06.
 - Kökte `global.json` yoksa `dotnet` en yeni SDK'ya (11) düşer ve `dotnet test --solution` eski
   VSTest moduna geçer (MSB1001) — `global.json` repo kökündedir — from plan 0001, 2026-12-06.
+- nArchitecture `UpdateAsync` (`DbContext.Update`) her sütunu daha önce okunan değerlerle yazar ve
+  arada eşzamanlı yazılmış bir sütunu (ör. `ReplacedByToken`) ezer — durum geçişlerinde (iptal,
+  rotasyon, onay) yalnız ilgili sütunları yazan koşullu `ExecuteUpdateAsync`
+  (`WHERE Id = @id AND <beklenen durum>`) kullan; ardından gelen kararı izlenen kopyadan değil
+  veritabanından oku — from review 2 (spec 0001), 2026-12-06.
 
 ## Enforced by tooling
 - C# derleyicisi: `Nullable=enable`, `TreatWarningsAsErrors=true` (`backend/Directory.Build.props`) — `backend-build`.

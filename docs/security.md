@@ -54,7 +54,9 @@
 Her kullanıcının `User.Role` alanında **tek** rolü vardır (`Owner`=sahip, `Sales`=satış,
 `Finance`=finans, `Viewer`=görüntüleyici). Rol, girişte access token'a nArchitecture operation
 claim'leri olarak yazılır; istekler `ISecuredRequest.Roles` ile kontrol edilir (eksik claim → 403,
-oturumsuz → 401). Eşlemenin kod karşılığı: `backend/src/Application/Services/Security/RoleOperationClaims.cs`
+oturumsuz → 401). Geçersiz oturum (yanlış kimlik bilgisi, kullanılamayan refresh token, token'daki
+kullanıcı/kurum artık yok) `SessionInvalidException` ile **her zaman 401**'dir — istekte geçerli bir
+Bearer başlığı olsa bile; 403 yalnız eksik operation claim içindir. Eşlemenin kod karşılığı: `backend/src/Application/Services/Security/RoleOperationClaims.cs`
 — matrisin parçasıdır, aynı izin listesi kuralı geçerlidir. Kullanıcı/claim düzenleyen uç nokta yoktur
 (starter'ın Users/OperationClaims/UserOperationClaims uçları kaldırıldı); `OperationClaims` /
 `UserOperationClaims` tabloları da yoktur.

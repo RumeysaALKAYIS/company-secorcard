@@ -197,6 +197,155 @@ describe('session — sekmeler arası yenileme (M-2)', () => {
   });
 });
 
+interface TrackedCall {
+  kind: 'refresh' | 'logout';
+  /** The refresh cookie the browser presented at send time (0 = cleared). */
+  presented: number;
+  start: number;
+  end: number;
+}
+
+/**
+ * Refresh rotation plus logout on one server: every request records the cookie presented at send
+ * time and the [start, end] interval it was in flight, so a test can prove that a refresh and a
+ * logout never overlapped (review 2, N-2).
+ */
+function rotatingServerWithLogout(): { calls: TrackedCall[] } {
+  let cookie = 1;
+  let clock = 0;
+  const calls: TrackedCall[] = [];
+  const track = async (kind: TrackedCall['kind']): Promise<TrackedCall> => {
+    clock += 1;
+    const call: TrackedCall = { kind, presented: cookie, start: clock, end: 0 };
+    calls.push(call);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    clock += 1;
+    call.end = clock;
+    return call;
+  };
+  server.use(
+    http.post('/api/auth/refresh', async () => {
+      const call = await track('refresh');
+      if (call.presented === 0 || call.presented !== cookie) return problem(401);
+      cookie += 1;
+      return HttpResponse.json(tokenResponse(`erisim-${cookie}`));
+    }),
+    http.post('/api/auth/logout', async () => {
+      await track('logout');
+      cookie = 0; // the server revokes the chain and clears the cookie
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  return { calls };
+}
+
+/** Resolves to 'stuck' if the promise has not settled within ms (a deadlock shows as 'stuck'). */
+function settleWithin<T>(promise: Promise<T>, ms: number): Promise<T | 'stuck'> {
+  const stuck = new Promise<'stuck'>((resolve) => {
+    setTimeout(() => {
+      resolve('stuck');
+    }, ms);
+  });
+  return Promise.race([promise, stuck]);
+}
+
+/** Logout answers 204 only for the renewed access token; the old one gets 401. */
+function logoutNeedsRenewedToken(): { refreshCalls: () => number; logoutAuth: (string | null)[] } {
+  let refreshCalls = 0;
+  const logoutAuth: (string | null)[] = [];
+  server.use(
+    http.post('/api/auth/refresh', () => {
+      refreshCalls += 1;
+      return HttpResponse.json(tokenResponse('yeni-erisim'));
+    }),
+    http.post('/api/auth/logout', ({ request }) => {
+      const auth = request.headers.get('Authorization');
+      logoutAuth.push(auth);
+      return auth === 'Bearer yeni-erisim' ? new HttpResponse(null, { status: 204 }) : problem(401);
+    }),
+  );
+  return { refreshCalls: () => refreshCalls, logoutAuth };
+}
+
+describe('session — çıkış ve sekmeler arası kilit (N-2)', () => {
+  it('B sekmesindeki yenileme ile A sekmesindeki çıkış üst üste binmez; çıkış döndürülmüş çerezi gönderir', async () => {
+    const fake = installFakeLocks();
+    try {
+      const { calls } = rotatingServerWithLogout();
+      const tabA = await openTab();
+      const tabB = await openTab();
+
+      // B starts its refresh first; A clicks "Çıkış" while B's request is still in flight.
+      const refreshB = tabB.bootstrap();
+      const logoutA = tabA.logout();
+      await refreshB;
+
+      await expect(logoutA).resolves.toEqual({ kind: 'ok' });
+      expect(calls.map((c) => c.kind)).toEqual(['refresh', 'logout']);
+      const [refresh, logout] = calls as [TrackedCall, TrackedCall];
+      // No overlap: the logout left only after the refresh answered.
+      expect(logout.start).toBeGreaterThan(refresh.end);
+      // B's rotation replaced cookie 1 with 2 before A's logout was sent: the server revokes 2.
+      expect(logout.presented).toBe(2);
+      expect(fake.requested).toEqual(['secorcard-refresh', 'secorcard-refresh']);
+    } finally {
+      fake.uninstall();
+    }
+  });
+
+  it('çıkış içindeki 401 → yenileme → yeniden deneme yolu kilitte kilitlenmez', async () => {
+    const fake = installFakeLocks();
+    try {
+      resetSessionForTests('eski-erisim');
+      const server401 = logoutNeedsRenewedToken();
+
+      await expect(settleWithin(session.logout(), 1000)).resolves.toEqual({ kind: 'ok' });
+
+      expect(server401.refreshCalls()).toBe(1);
+      expect(server401.logoutAuth).toEqual(['Bearer eski-erisim', 'Bearer yeni-erisim']);
+      // One lock for the whole logout: the refresh inside it runs under the lock already held.
+      expect(fake.requested).toEqual(['secorcard-refresh']);
+      expect(session.getSnapshot()).toEqual({ status: 'anonymous', expired: false });
+    } finally {
+      fake.uninstall();
+    }
+  });
+
+  it('Web Locks yoksa çıkış 401 → yenileme → yeniden deneme ile aynen sürer', async () => {
+    expect('locks' in window.navigator).toBe(false);
+    resetSessionForTests('eski-erisim');
+    const server401 = logoutNeedsRenewedToken();
+
+    await expect(session.logout()).resolves.toEqual({ kind: 'ok' });
+
+    expect(server401.refreshCalls()).toBe(1);
+    expect(server401.logoutAuth).toEqual(['Bearer eski-erisim', 'Bearer yeni-erisim']);
+    expect(session.getSnapshot()).toEqual({ status: 'anonymous', expired: false });
+  });
+
+  it('kilit içinde çıkış başarısızsa (503) oturum sürer ve kilit bırakılır', async () => {
+    const fake = installFakeLocks();
+    try {
+      resetSessionForTests('erisim');
+      server.use(
+        http.post('/api/auth/logout', () => problem(503, { correlationId: 'kor-1' })),
+        http.post('/api/auth/refresh', () => HttpResponse.json(tokenResponse('b-erisim'))),
+      );
+
+      await expect(session.logout()).resolves.toEqual({ kind: 'failed', correlationId: 'kor-1' });
+      expect(session.getSnapshot()).toEqual({ status: 'authenticated', expired: false });
+      expect(fake.requested).toEqual(['secorcard-refresh']);
+
+      // The lock was released: a refresh in another tab still gets it.
+      const tabB = await openTab();
+      await expect(settleWithin(tabB.bootstrap(), 1000)).resolves.toBeUndefined();
+      expect(tabB.getSnapshot()).toEqual({ status: 'authenticated', expired: false });
+    } finally {
+      fake.uninstall();
+    }
+  });
+});
+
 describe('session — kilit tutan yenilemenin zaman aşımı (N-5)', () => {
   it('yanıt vermeyen yenileme 15 sn sonra iptal edilir: oturum doldu, kilidi bekleyen sekme ilerler', async () => {
     const fake = installFakeLocks();

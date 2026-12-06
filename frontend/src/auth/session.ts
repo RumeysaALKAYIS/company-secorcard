@@ -92,8 +92,12 @@ async function doRefresh(): Promise<boolean> {
   }
 }
 
-/** Name of the Web Lock that serializes refresh across this origin's tabs. */
+/** Name of the Web Lock that serializes refresh (and logout) across this origin's tabs. */
 const REFRESH_LOCK = 'secorcard-refresh';
+
+function lockManager(): LockManager | undefined {
+  return 'locks' in navigator ? navigator.locks : undefined;
+}
 
 /**
  * One refresh at a time across tabs (review 1, M-2). The refresh cookie rotates on every use and the
@@ -103,7 +107,7 @@ const REFRESH_LOCK = 'secorcard-refresh';
  * dedupe of refreshOnce applies.
  */
 function refreshAcrossTabs(): Promise<boolean> {
-  const locks: LockManager | undefined = 'locks' in navigator ? navigator.locks : undefined;
+  const locks = lockManager();
   if (locks === undefined) return doRefresh();
   // doRefresh never rejects, so a rejection means the lock itself failed (e.g. SecurityError).
   return locks.request(REFRESH_LOCK, doRefresh).catch(doRefresh);
@@ -115,6 +119,36 @@ function refreshOnce(): Promise<boolean> {
     refreshInFlight = null;
   });
   return refreshInFlight;
+}
+
+/**
+ * POST /api/auth/logout; on 401 (expired access token) renews it with `refresh` and retries once.
+ * Resolves to null on a network error; never rejects.
+ */
+async function sendLogout(refresh: () => Promise<boolean>): Promise<Response | null> {
+  try {
+    let response = await send('/api/auth/logout', { method: 'POST' });
+    if (response.status === 401 && (await refresh())) {
+      response = await send('/api/auth/logout', { method: 'POST' });
+    }
+    return response;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Logout under the same cross-tab lock as refresh (review 2, N-2): it waits for another tab's
+ * refresh to finish, so it sends the latest rotated cookie, and no refresh response can set a fresh
+ * cookie after the server cleared it. Web Locks are not re-entrant, so the 401 → refresh inside the
+ * held lock calls doRefresh directly (requesting the lock again would wait for itself forever).
+ * Without the Web Locks API, logout behaves as before (in-tab refreshOnce).
+ */
+function logoutAcrossTabs(): Promise<Response | null> {
+  const locks = lockManager();
+  if (locks === undefined) return sendLogout(refreshOnce);
+  // sendLogout never rejects, so a rejection means the lock itself failed (e.g. SecurityError).
+  return locks.request(REFRESH_LOCK, () => sendLogout(doRefresh)).catch(() => sendLogout(refreshOnce));
 }
 
 function expire(): void {
@@ -173,15 +207,8 @@ export const session = {
    * restore the session silently (review 1, L-3): the caller shows the failure and stays put.
    */
   logout: async (): Promise<LogoutResult> => {
-    let response: Response;
-    try {
-      response = await send('/api/auth/logout', { method: 'POST' });
-      if (response.status === 401 && (await refreshOnce())) {
-        response = await send('/api/auth/logout', { method: 'POST' });
-      }
-    } catch {
-      return { kind: 'failed', correlationId: undefined };
-    }
+    const response = await logoutAcrossTabs();
+    if (response === null) return { kind: 'failed', correlationId: undefined };
     if (!response.ok && response.status !== 401) {
       const error = await toApiError(response);
       return { kind: 'failed', correlationId: error.correlationId };

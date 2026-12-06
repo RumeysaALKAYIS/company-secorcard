@@ -39,10 +39,15 @@ Açılışta veritabanı yoksa oluşturulur ve migration'lar seed'den önce uygu
 
 ## Testler
 
-- Hızlı (entegrasyon hariç): `dotnet test --solution backend/Secorcard.slnx -c Release --no-build -- --filter-not-trait "Category=Integration"`
+Repo kökünden, önce derleme: `dotnet build backend/Secorcard.slnx -c Release`. Anahtar adları:
+kökteki `.env.example`.
+
+- Hızlı (entegrasyon hariç): `sh scripts/backend-tests.sh --filter-not-trait "Category=Integration"`
 - Entegrasyon (gerçek PostgreSQL): `SECORCARD_TEST_PG` ortam değişkeni (libpq URI; bakım veritabanı,
   ör. `postgresql://user:pass@localhost:5432/postgres`). Her çalıştırma `secorcard_test_<runId>`
   veritabanını oluşturur, migration'ları uygular, sonunda siler; 1 saatten eski artıkları başta temizler.
-  `dotnet test --solution backend/Secorcard.slnx -c Release --no-build -- --filter-trait "Category=Integration"`
+  `sh scripts/backend-tests.sh --filter-trait "Category=Integration"`
+
+`scripts/backend-tests.sh` seçim sıfır test çalıştırırsa kırmızıdır.
 
 Ayrıntı: `docs/testing.md`.

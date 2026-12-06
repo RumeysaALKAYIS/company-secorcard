@@ -60,6 +60,29 @@ public class DevelopmentSeederTests
         Assert.Equal("2026 Q4", me["periodLabel"]?.GetValue<string>());
     }
 
+    /// <summary>
+    /// VERIFY V-1: on a database that does not exist yet, startup creates it and applies the
+    /// migrations before the seeder runs (backend/README.md "Çalıştırma").
+    /// </summary>
+    [Fact]
+    public async Task Development_OnANotYetExistingDatabase_CreatesAndMigratesItThenSeeds()
+    {
+        await using CustomApiFactory factory = new(
+            "Development",
+            connectionString: TestDatabase.Current.ReserveDatabase(),
+            settings: new Dictionary<string, string?> { [DevelopmentSeeder.PasswordKey] = SeedPassword }
+        );
+        HttpClient client = factory.CreateApiClient(); // starts the host: migrate, then seed
+
+        using (IServiceScope scope = factory.Services.CreateScope())
+        {
+            BaseDbContext context = scope.ServiceProvider.GetRequiredService<BaseDbContext>();
+            Assert.Empty(await context.Database.GetPendingMigrationsAsync(TestContext.Current.CancellationToken));
+            Assert.Equal(3, await context.Users.IgnoreQueryFilters().CountAsync(TestContext.Current.CancellationToken));
+        }
+        Assert.Equal(HttpStatusCode.OK, (await client.LoginAsync("ayse@demokurum-a.test", SeedPassword)).Response.StatusCode);
+    }
+
     [Fact]
     public async Task SeedingTwice_CreatesNoDuplicates()
     {

@@ -2,7 +2,6 @@ using Application.Services.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using NArchitecture.Core.Persistence.DependencyInjection;
 using Persistence.Contexts;
 using Persistence.Repositories;
 using Persistence.Seed;
@@ -20,7 +19,6 @@ public static class PersistenceServiceRegistration
             (serviceProvider, options) =>
                 options.UseNpgsql(getConnectionString(serviceProvider.GetRequiredService<IConfiguration>()))
         );
-        services.AddDbMigrationApplier(serviceProvider => serviceProvider.GetRequiredService<BaseDbContext>());
 
         services.AddScoped<IEmailAuthenticatorRepository, EmailAuthenticatorRepository>();
         services.AddScoped<IOtpAuthenticatorRepository, OtpAuthenticatorRepository>();
@@ -33,6 +31,19 @@ public static class PersistenceServiceRegistration
         services.AddScoped<DevelopmentSeeder>();
 
         return services;
+    }
+
+    /// <summary>
+    /// Creates the database when it does not exist and applies every pending migration; returns when
+    /// done, so the host can seed and serve right after. Replaces nArchitecture's
+    /// <c>UseDbMigrationApplier</c>, which returns without migrating when it cannot connect — exactly
+    /// the case of a database that does not exist yet (VERIFY V-1).
+    /// </summary>
+    public static async Task ApplyMigrationsAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        using IServiceScope scope = services.CreateScope();
+        BaseDbContext context = scope.ServiceProvider.GetRequiredService<BaseDbContext>();
+        await context.Database.MigrateAsync(cancellationToken);
     }
 
     private static string getConnectionString(IConfiguration configuration) =>

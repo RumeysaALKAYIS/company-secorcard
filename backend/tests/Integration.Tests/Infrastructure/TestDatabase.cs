@@ -44,22 +44,29 @@ public sealed class TestDatabase : IAsyncLifetime
         _current = this;
     }
 
-    /// <summary>A fresh, migrated database for tests that must see an empty schema (e.g. the seeder).</summary>
-    public async Task<string> CreateMigratedDatabaseAsync()
+    /// <summary>
+    /// A connection string to a database of this run that does not exist yet (the host must create
+    /// it); it is dropped at the end of the run like the others.
+    /// </summary>
+    public string ReserveDatabase()
     {
         string name =
             Prefix
             + TimeProvider.System.GetUtcNow().ToString(RunIdFormat, CultureInfo.InvariantCulture)
             + "_"
             + Guid.NewGuid().ToString("N")[..8];
-        await executeAsync($"CREATE DATABASE \"{name}\"");
         lock (_databases)
             _databases.Add(name);
+        return new NpgsqlConnectionStringBuilder(_maintenanceConnectionString) { Database = name }.ConnectionString;
+    }
 
-        string connectionString = new NpgsqlConnectionStringBuilder(_maintenanceConnectionString)
-        {
-            Database = name,
-        }.ConnectionString;
+    /// <summary>A fresh, migrated database for tests that must see an empty schema (e.g. the seeder).</summary>
+    public async Task<string> CreateMigratedDatabaseAsync()
+    {
+        string connectionString = ReserveDatabase();
+        string name = new NpgsqlConnectionStringBuilder(connectionString).Database!;
+        await executeAsync($"CREATE DATABASE \"{name}\"");
+
         await using BaseDbContext context = new(
             new DbContextOptionsBuilder<BaseDbContext>().UseNpgsql(connectionString).Options,
             NoTenant.Instance

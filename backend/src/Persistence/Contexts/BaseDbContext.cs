@@ -82,7 +82,9 @@ public class BaseDbContext : DbContext
             }
             else if (entry.State is EntityState.Modified or EntityState.Deleted)
             {
-                if (entry.Property(e => e.OrganizationId).IsModified)
+                // Repository updates mark every property modified (DbContext.Update); compare the values.
+                PropertyEntry<ITenantEntity, Guid> organization = entry.Property(e => e.OrganizationId);
+                if (organization.IsModified && organization.OriginalValue != organization.CurrentValue)
                     throw new InvalidOperationException("A tenant entity cannot move to another organization.");
                 if (currentOrganizationId is not null && entry.Entity.OrganizationId != currentOrganizationId)
                     throw new InvalidOperationException("A tenant entity of another organization cannot be changed.");

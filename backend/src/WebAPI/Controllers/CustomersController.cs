@@ -18,11 +18,24 @@ namespace WebAPI.Controllers;
 [Authorize]
 public class CustomersController : BaseController
 {
+    public const int DefaultPageSize = 20;
+
+    /// <summary>Paged list; without paging parameters the first page of <see cref="DefaultPageSize"/>.</summary>
     [HttpGet]
     public async Task<ActionResult<GetListResponse<CustomerResponse>>> GetList(
-        [FromQuery] PageRequest pageRequest,
-        CancellationToken cancellationToken
-    ) => Ok(await Mediator.Send(new GetListCustomerQuery { PageRequest = pageRequest }, cancellationToken));
+        CancellationToken cancellationToken,
+        [FromQuery] int pageIndex = 0,
+        [FromQuery] int pageSize = DefaultPageSize
+    ) =>
+        Ok(
+            await Mediator.Send(
+                new GetListCustomerQuery
+                {
+                    PageRequest = new PageRequest { PageIndex = pageIndex, PageSize = pageSize },
+                },
+                cancellationToken
+            )
+        );
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<CustomerResponse>> GetById([FromRoute] Guid id, CancellationToken cancellationToken) =>

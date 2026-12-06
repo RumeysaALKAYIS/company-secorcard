@@ -1,39 +1,89 @@
 # Conventions
 
-> **Template — filled during bootstrap.** Only rules that are real: every rule here should be
-> either enforced by tooling (preferred) or checked in review. Aspirations don't belong here.
+> Yalnızca gerçek kurallar: her kural araçla zorlanır (tercih edilen) ya da review'da kontrol edilir.
 
 ## Language
-<!-- Set at bootstrap (step 0) and mirrored in AGENTS.md. Changing it later is allowed — edit both
-     places; existing documents are not translated retroactively. -->
-- Chat language (interviews, sessions): <!-- e.g. Turkish -->
-- Document language (docs/, specs, plans, ADRs, review and verify reports): <!-- e.g. Turkish -->
+- Chat language (interviews, sessions): Turkish
+- Document language (docs/, specs, plans, ADRs, review and verify reports): Turkish
 - Always English (protocol, not prose): ANEW core files, template headings and field labels,
   `Status:` values (Draft / Approved / In progress / Shipped), `Approved by / on:`, `Source:`.
-- Code identifiers, branch names, commit messages: <!-- default English; decide consciously -->
+- Code identifiers, branch names, commit messages: **English** — alan terimlerinin kod adları
+  `docs/domain.md` sözlüğündeki "Kod adı" sütunundan alınır. Kullanıcıya görünen metin Türkçedir.
 - Agent messages (handoff summaries, refusals, `Next:` lines): chat language; command names, file
   paths and protocol fields verbatim.
 
 ## Language & framework versions
-<!-- Pin what matters. -->
+- Backend: **.NET 10 (LTS)**, C# 14, ASP.NET Core 10, **EF Core 10** + Npgsql 10.
+  SDK sürümü `backend/global.json` ile sabitlenir.
+- nArchitecture: **`NArchitecture.Core.*` 2.0.0** (NuGet, sabit sürüm) · **nArchGen 2.2** (dotnet tool).
+  nArchitecture 2.0: `NArchitecture.Core.Mediator` (MediatR yok), Mapperly (AutoMapper yok).
+- Veritabanı: **PostgreSQL 18**.
+- Frontend: **React 19**, **TypeScript** (strict), **Vite**, **Node 26 (LTS)**, **npm**
+  (`frontend/package-lock.json` commit edilir; `npm ci`).
+- Test: xUnit v3 + Microsoft Testing Platform, Moq, ArchUnitNET; Vitest + React Testing Library + MSW.
 
 ## Naming
-<!-- Files, types, tests, branches — whatever the team must keep consistent. -->
+- C#: standart .NET adlandırması (PascalCase tipler/üyeler, `_camelCase` private alanlar, `I`
+  önekli arayüzler). nArchitecture feature düzeni:
+  `Application/Features/<Plural>/Commands/<Action>/<Action><Entity>Command.cs`,
+  `.../Queries/<Name>/...`, `.../Rules/<Entity>BusinessRules.cs`, `.../Constants/`.
+- Frontend: bileşenler `PascalCase.tsx`, hook'lar `useX.ts`, diğer modüller `camelCase.ts`;
+  feature klasörleri `frontend/src/features/<feature>/`.
+- Test sınıfı `<Birim>Tests`; test metodu `<Durum>_<BeklenenSonuç>`
+  (ör. `LastRevisionAmount_BecomesContractAmount`). Bir iş kuralını doğrulayan test
+  `[Trait("Rule", "D8")]` taşır. Entegrasyon testleri `[Trait("Category", "Integration")]` taşır
+  (`docs/testing.md`).
+- Branch ve commit: `docs/git.md`.
 
 ## Error handling
-<!-- The one blessed pattern. What never leaks to users. -->
+- Tek desen: nArchitecture exception middleware'i → **ProblemDetails (RFC 7807)**.
+  `BusinessException` → 400 · `ValidationException` → 400 (alan bazında hatalar) ·
+  `AuthorizationException` → 401/403 · `NotFoundException` → 404.
+- İş kuralı ihlali `Features/<X>/Rules` içinde `BusinessException` fırlatır; mesaj anahtarı
+  `Constants` içinde, Türkçe metni nArchitecture YAML localization dosyasındadır.
+- Başka kurumun kaydı istendiğinde **404** döner (varlığı sızdırmamak için, `docs/security.md`).
+- Kullanıcıya **asla** stack trace, SQL, iç tip adı veya başka kurumun verisi dönmez. Beklenmeyen
+  hata: genel Türkçe mesaj + korelasyon kimliği; ayrıntı yalnızca logda.
+- Frontend: her ekran boş / yükleniyor / hata / başarılı / yetki yok durumlarını ayrı gösterir;
+  ProblemDetails alan hataları ilgili form alanına yazılır.
 
 ## Data rules
-<!-- e.g. money/percentages use decimal types; timestamps are UTC; IDs are ... -->
+- **Para:** C# `decimal`, PostgreSQL `numeric(18,2)`. `double`/`float` para için yasak. Toplamları
+  yalnızca backend hesaplar; frontend yalnızca biçimlendirir (`tr-TR`, bin ayracı, varsayılan
+  kuruşsuz gösterim) ve aritmetik yapmaz.
+- **Taksit yuvarlaması (D8):** N eşit taksitte her taksit 2 basamağa aşağı yuvarlanır, kalan fark
+  son taksite eklenir; satır toplamı sözleşme tutarına tam eşittir.
+- **Dönem:** `Period` value object'i (`YYYY-MM`); veritabanında ayın ilk günü olarak `date`.
+- **İş tarihleri** (tahsilat, gider, sözleşme başlangıcı): `DateOnly` / `date`.
+- **Zaman damgaları:** UTC, `DateTimeOffset` / `timestamptz`. Gösterimde kurumun saat dilimi
+  (varsayılan `Europe/Istanbul`).
+- **"Bugün":** yalnızca enjekte edilen `TimeProvider` üzerinden; kurumun saat dilimine göre
+  hesaplanır (D6). `DateTime.Now` yasak.
+- **Kimlikler:** birincil anahtar Guid v7 (`Guid.CreateVersion7()`). İnsan okunur numaralar
+  (`TKF-2026-041`, `İŞ-055`) ayrı sütunda, kurum bazında benzersiz indeksli. URL'lerde Guid.
+- **Silme:** salt ekleme kayıtlarında (QuoteRevision, EventLog, hedef tarihçesi) update/delete
+  yoktur. Diğer varlıklarda nArchitecture soft delete (`DeletedDate`).
+- **Kiracı:** kiracıya ait her varlık `OrganizationId` taşır; değeri yalnızca sunucu atar.
 
 ## Known traps
-<!-- Starts empty. One line per trap of this stack that a builder can know up front:
-     "<trap> — <what to do instead> — from <spec/finding>". A line is added when triage marks a
-     finding real and the reviewer says a build-time rule would have caught it; the human
-     approves it at triage as Amendment A-n and the Developer writes it in the fix round.
-     Builders read this section before the first plan step.
-     A trap that tooling can catch moves to "Enforced by tooling" instead. -->
+- `ToUpper()`/`ToLower()`/`string.Compare` sunucu kültürü `tr-TR` iken `i`↔`İ` dönüşümü yapar
+  (`"invoice".ToUpper()` → `"İNVOİCE"`) — kod içi işlemlerde `ToUpperInvariant()` ve
+  `StringComparison.Ordinal` kullan; kültürlü biçim yalnız gösterimde — from bootstrap 2026-12-06.
+- `IgnoreQueryFilters()` ve ham SQL (`FromSql*`) kiracı filtresini sessizce atlar (D12) — yalnızca
+  `Persistence` içinde `[TenantFilterBypass]` ile işaretli yerde — from bootstrap 2026-12-06.
+- Npgsql, `Kind` ≠ `Utc` olan `DateTime`'ı `timestamptz`'ye yazarken çalışma anında hata verir —
+  zaman damgalarında `DateTimeOffset` veya UTC `DateTime` kullan, `TimeProvider`'dan al —
+  from bootstrap 2026-12-06.
+- xUnit v3 + Microsoft Testing Platform'da eski `dotnet test --filter` sözdizimi farklı davranır;
+  yanlış bir argüman hata vermeden 0 test çalıştırabilir — check.conf'taki her test adımının
+  çalıştırdığı test sayısını doğrula — from bootstrap 2026-12-06.
+- `İŞ-055` gibi Türkçe karakterli numaralar URL, dosya adı ve Excel içe aktarımında kodlama /
+  normalizasyon sorunu çıkarır — saklarken ve ararken Unicode NFC + ordinal karşılaştırma; URL'de
+  Guid — from bootstrap 2026-12-06.
 
 ## Enforced by tooling
-<!-- List what the compiler/linter/analyzers already enforce, so review doesn't re-litigate it.
-Wire new rules into `scripts/check` whenever possible — prose is advice, tooling is law. -->
+<!-- Walking skeleton'da devreye girer; o zamana kadar yalnızca hedef. -->
+- C# derleyicisi: `Nullable=enable`, `TreatWarningsAsErrors=true` (`backend/Directory.Build.props`).
+- `dotnet format --verify-no-changes` (biçim) ve .NET analyzer'ları.
+- TypeScript `strict`, `tsc --noEmit`; ESLint.
+- Mimari kurallar ve yasaklar: `backend/tests/Architecture.Tests` (`docs/architecture.md`).

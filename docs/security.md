@@ -1,19 +1,67 @@
 # Security
 
-> **Template — filled during bootstrap.** Baseline rules agents must honor in every plan and review.
+> Ajanların her planda ve review'da uyduğu temel kurallar. Hassas alanlar: `docs/domain.md`.
 
 ## Secrets
 - Secrets never enter the repo, specs, prompts, or chat. `.env` is gitignored; provide `.env.example`.
 - Agents never print secret values, even when debugging.
+- Backend: yerelde `dotnet user-secrets` / `.env`, sunucuda ortam değişkeni. `appsettings*.json`
+  dosyaları repoya girer ama **sır içermez** (JWT imza anahtarı, veritabanı parolası, OAuth
+  client secret, SMTP parolası → ortam değişkeni).
+- Test veritabanı bağlantısı `SECORCARD_TEST_PG` ortam değişkenindedir.
 
 ## Input & output
-<!-- Validation strategy at boundaries; what is escaped/encoded; what never leaks in error messages. -->
+- Her komut/sorgu bir FluentValidation validator'ına sahiptir ve nArchitecture validation
+  pipeline'ından geçer; tutarlar ≥ 0, `numeric(18,2)` sınırında, dönem `YYYY-MM`.
+- `OrganizationId`, `CreatedBy` gibi sunucu alanları istek gövdesinden **asla** alınmaz.
+- **Excel içe aktarım:** dosya ≤ 5 MB, satır ≤ 5.000; yalnızca `.xlsx`; formül hücreleri hesaplanmış
+  değer olarak okunur, formül çalıştırılmaz; hatalı satırlar satır numarasıyla raporlanır, kısmi
+  aktarım kullanıcı onayıyla yapılır.
+- **Dışa aktarım (Excel/CSV):** `=`, `+`, `-`, `@`, tab veya CR ile başlayan hücre metinleri
+  formül enjeksiyonuna karşı kaçışlanır.
+- Frontend: React'in varsayılan kaçışlaması; `dangerouslySetInnerHTML` yasak.
+- Hata yanıtları ProblemDetails'tir; stack trace, SQL, iç tip adı, başka kurumun verisi sızmaz
+  (`docs/conventions.md` "Error handling").
+- **Loglama:** parola, token, refresh token, OTP **asla** loglanmaz; e-posta adresleri maskelenir
+  (`m***@alan.com`). Tutarlar loglanabilir, müşteri iletişim bilgisi loglanmaz.
 
 ## AuthN / AuthZ
-<!-- Who may call what; where authorization is enforced; default-deny statements. -->
+- **Kimlik doğrulama:** nArchitecture Core.Security — JWT access token (15 dk) + refresh token
+  (**httpOnly, Secure, SameSite=Strict** cookie, sunucuda saklı, rotasyonlu); e-posta + parola,
+  Google ve Microsoft ile giriş. SSO v2.
+- **Parola saklama:** nArchitecture `HashingHelper` (tek tur HMACSHA512) **kullanılmaz**;
+  `PasswordHasher<T>` (PBKDF2-HMAC-SHA512, ≥100.000 iterasyon, sabit süreli karşılaştırma) —
+  **ADR-0001**.
+- **Varsayılan yasak:** her endpoint bir operation-claim yetki tanımı taşır; tanımsız endpoint'i
+  mimari test yakalar. Anonim uç noktalar (giriş, token yenileme) açıkça işaretlenir.
+- **Kurum izolasyonu (D12):** kurum kimliği yalnızca token'dan alınır; EF global query filter
+  her sorguya uygular. Başka kurumun kaydı → **404** (403 varlığı sızdırır).
+- **Rol–işlem matrisi** (v1; bir izin listesidir — değişikliği mini-spec ister):
+
+| İşlem | sahip | satış | finans | görüntüleyici |
+|---|---|---|---|---|
+| Karne ve tüm listeleri okuma | ✔ | ✔ | ✔ | ✔ |
+| Müşteri ekle/düzenle | ✔ | ✔ | ✔ | — |
+| Teklif aç, revize et, sonuçlandır | ✔ | ✔ | — | — |
+| İş aç / dağıtım şablonu / plan satırı düzenle | ✔ | ✔ | ✔ | — |
+| Tahsilat işaretle | ✔ | — | ✔ | — |
+| Gider gir/düzenle | ✔ | — | ✔ | — |
+| Hedef koy/değiştir | ✔ | — | — | — |
+| Excel içe aktarım | ✔ | ✔ | ✔ | — |
+| Kullanıcı ve kurum ayarları | ✔ | — | — | — |
 
 ## Dependencies
-<!-- Policy for adding new dependencies: who approves, what gets checked (license, maintenance, CVEs). -->
+- Yeni NuGet veya npm paketi **insan onayıyla** eklenir (plan onayında açıkça listelenir).
+- Kontrol: lisans (MIT, Apache-2.0, BSD, ISC kabul; GPL/AGPL/SSPL yok), aktif bakım (son 12 ayda
+  sürüm), bilinen açık yok.
+- `dotnet list package --vulnerable --include-transitive` ve `npm audit --omit=dev
+  --audit-level=high` `scripts/check` adımıdır (walking skeleton'da devreye girer).
+- Sürümler sabitlenir: NuGet merkezi paket yönetimi (`Directory.Packages.props`), npm
+  `package-lock.json`.
+
+## Personal data (KVKK)
+- Kişisel veri: kullanıcı ad/e-posta, müşteri iletişim bilgisi. Yalnızca ürünün işlevi için tutulur;
+  loglarda maskelenir. Aydınlatma metni ve silme talebi süreci → `specs/backlog.md`.
 
 ## Review lens
 Security is a mandatory dimension of every independent review (see `prompts/review.md`), not a

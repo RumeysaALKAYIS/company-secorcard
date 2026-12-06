@@ -1,6 +1,6 @@
 # Testing
 
-> **Template — filled during bootstrap.**
+> Bootstrap 2026-12-06'da dolduruldu. Aşağıdaki ANEW kuralları (Test layers'tan itibaren) aynen geçerlidir.
 
 ## The contract
 - Every acceptance criterion maps to at least one test (criterion ↔ test map lives in the plan).
@@ -8,11 +8,44 @@
 - The whole suite runs inside `scripts/check` — one command, everywhere.
 
 ## Frameworks & layout
-<!-- Test framework(s), where tests live, naming pattern. -->
+
+| Katman | Yer | Araç | Kanıtladığı | Profil |
+|---|---|---|---|---|
+| Domain | `backend/tests/Domain.Tests` | xUnit v3 (Microsoft Testing Platform) | Durum makineleri (D4), dağıtım ve yuvarlama (D8, D15, D16), `Period`, GECİKTİ (D6) | fast |
+| Application | `backend/tests/Application.Tests` | xUnit v3 + Moq + `NArchitecture.Core.Test` | Handler'lar, BusinessRules, rol yetkileri (D13) | fast |
+| Architecture | `backend/tests/Architecture.Tests` | ArchUnitNET (+ EF modeli DB'siz kurulur) | `docs/architecture.md` yasakları, her kiracı varlığında filtre | fast |
+| Integration | `backend/tests/Integration.Tests` | xUnit v3 + `WebApplicationFactory` + **gerçek PostgreSQL 18** | Kurum izolasyonu (D12), karne sorguları (D7), zincir akışı, Excel içe aktarım | full |
+| Frontend | `frontend/src/**/*.test.tsx` | Vitest + React Testing Library + MSW | Ekran durumları: boş / yükleniyor / hata / başarılı / yetki yok | fast |
+| e2e | — | **Yok. Bütçe: 0 yolculuk, 0 dakika.** | Zincir entegrasyon testinde kanıtlanır | — |
+
+- **Fast/full ayrımı seçiciyle yapılır (Two speeds, kural 4):** entegrasyon testleri
+  `[Trait("Category", "Integration")]` taşır. Fast adımı bu trait'i hariç tutar, full-only adımı
+  yalnız onu çalıştırır — sonradan eklenen bir test mutlaka birinde çalışır.
+- **Test isimlendirme:** `docs/conventions.md` "Naming"; kural testleri `[Trait("Rule", "Dn")]`.
+- **Veritabanı (entegrasyon):** yerel PostgreSQL 18 servisi (geliştirici makinesi) / `postgres:18`
+  servis konteyneri (CI). Bağlantı `SECORCARD_TEST_PG` ortam değişkeninden (sunucu, kullanıcı,
+  parola; veritabanı adı yok). Her test çalıştırması `secorcard_test_<runId>` veritabanını
+  oluşturur, migration'ları uygular, sonunda **siler**; çalıştırma başında önceki kesilmiş
+  çalıştırmalardan kalan `secorcard_test_*` veritabanlarını temizler (Resource hygiene, kural 5).
+  Testler arası izolasyon: her test kendi kurumunu (Organization) oluşturur.
+- **Determinism:** backend saati `FakeTimeProvider` (Microsoft.Extensions.TimeProvider.Testing) ile
+  sabit; kurum saat dilimi testte açıkça `Europe/Istanbul`. Frontend: `TZ=Europe/Istanbul`, locale
+  `tr-TR`, `vi.useFakeTimers()` ile sabit saat, sahte veri MSW ile; animasyonlar uygulamanın test
+  anahtarı ve `prefers-reduced-motion: reduce` ile kapalı.
+- **UI kanıtı (ekran görüntüsü):** VERIFY'da başsız tarayıcıyla, deterministik modda ve stub'lı
+  veriyle; araç walking skeleton'da seçilir (Evidence for UI criteria).
 
 ## What must be tested
-<!-- e.g. every business rule (BR-n), every boundary/forbidden dependency; the e2e journeys and
-     budget, if the project has e2e at all (Test layers). -->
+- `docs/domain.md` içindeki **her iş kuralı (D1–D18)** en az bir testle (`[Trait("Rule", "Dn")]`).
+- **Kurum izolasyonu:** kiracıya ait her varlık için "başka kurumun kaydını okuyamaz, listeleyemez,
+  güncelleyemez, silemez → 404" entegrasyon testi.
+- **Yetki matrisi** (`docs/security.md`): her rol × her işlem. Bu bir izin listesidir — hassas
+  alan; listeye öğe eklemek kendi mini-spec'ini ister (Lists that grow).
+- **Karne sayıları:** elle hesaplanmış sabit bir örnek veri setine (fixture) karşı, kuruşu kuruşuna.
+- **Excel içe aktarım:** geçerli dosya, hatalı satırlar (satır numarasıyla rapor), boyut/satır
+  sınırı, formül hücresi.
+- `docs/architecture.md` "Forbidden dependencies" maddelerinin her biri.
+- e2e yolculuğu yok (bütçe 0); eklenmesi bu bölümün değiştirilmesini (insan kararı) gerektirir.
 
 ## Test layers
 1. **The cheapest test that proves the criterion.** Unit first, then component or integration

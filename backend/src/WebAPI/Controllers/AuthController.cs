@@ -18,6 +18,10 @@ public class AuthController : BaseController
     public const string RefreshTokenCookiePath = "/api/auth";
 
     [HttpPost("login")]
+    [ProducesResponseType<LoggedResponse.LoggedHttpResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)
     {
         LoginCommand loginCommand = new()
@@ -36,6 +40,8 @@ public class AuthController : BaseController
     }
 
     [HttpPost("refresh")]
+    [ProducesResponseType<RefreshedTokensResponse.RefreshedHttpResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Refresh(CancellationToken cancellationToken)
     {
         RefreshTokenCommand refreshTokenCommand = new()
@@ -49,6 +55,7 @@ public class AuthController : BaseController
     }
 
     [HttpPost("logout")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Logout(CancellationToken cancellationToken)
     {
         LogoutCommand logoutCommand = new()

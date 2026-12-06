@@ -1,17 +1,17 @@
 import type { MeResponse } from '../api/types';
-import { initials, roleLabel } from './userLabels';
+import { initials } from './userLabels';
 
 export function UserSummary({ user }: { user: MeResponse }) {
   return (
     <div className="user">
       <div className="user__text">
-        <p className="user__name">{user.name}</p>
+        <p className="user__name">{user.fullName}</p>
         <p className="user__meta">
-          {roleLabel(user.role)} · {user.organizationName}
+          {user.roleLabel} · {user.organizationName}
         </p>
       </div>
       <span className="avatar" aria-hidden="true">
-        {initials(user.name)}
+        {initials(user.fullName)}
       </span>
     </div>
   );

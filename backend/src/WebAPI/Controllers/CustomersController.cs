@@ -42,6 +42,7 @@ public class CustomersController : BaseController
         Ok(await Mediator.Send(new GetByIdCustomerQuery { Id = id }, cancellationToken));
 
     [HttpPost]
+    [ProducesResponseType<CustomerResponse>(StatusCodes.Status201Created)]
     public async Task<ActionResult<CustomerResponse>> Create(
         [FromBody] CustomerRequest request,
         CancellationToken cancellationToken
@@ -79,6 +80,7 @@ public class CustomersController : BaseController
         );
 
     [HttpDelete("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete([FromRoute] Guid id, CancellationToken cancellationToken)
     {
         await Mediator.Send(new DeleteCustomerCommand { Id = id }, cancellationToken);

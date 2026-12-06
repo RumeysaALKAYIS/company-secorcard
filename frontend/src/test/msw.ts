@@ -1,26 +1,33 @@
 import { HttpResponse, http } from 'msw/http';
 import { setupServer } from 'msw/node';
-import type { MeResponse, ProblemDetails, ScorecardSummary, TokenResponse } from '../api/types';
+import type { LoginResponse, MeResponse, ProblemDetails, ScorecardSummary } from '../api/types';
 
-// Stub data follow the plan's API contract (TEMP types until OpenAPI codegen, plan step 5).
+// Stub data are typed by the generated API contract (src/api/schema.d.ts): a backend change that
+// reshapes a response breaks these stubs at typecheck, not silently at runtime.
 
 export const me: MeResponse = {
-  name: 'Ayşe Yılmaz',
+  userId: '01938f7a-0000-7000-8000-000000000001',
+  fullName: 'Ayşe Yılmaz',
+  email: 'ayse@demokurum-a.test',
   role: 'Owner',
+  roleLabel: 'Sahip',
   organizationName: 'Demo Kurum A',
   periodLabel: '2026 Q4',
 };
 
+/** What the backend answers for an organization with no data yet (spec 0001, R7). */
 export const emptySummary: ScorecardSummary = {
   periodLabel: '2026 Q4',
-  targetVsActual: null,
+  currency: 'TRY',
+  quarterTarget: { target: null, actual: null },
   openPipeline: null,
   monthNet: null,
   overdueCollections: null,
+  monthlyTrend: [],
 };
 
-export function tokenResponse(token: string): TokenResponse {
-  return { accessToken: { token, expirationDate: '2026-12-06T09:15:00Z' } };
+export function tokenResponse(token: string): LoginResponse {
+  return { accessToken: token, expiresAt: '2026-12-06T09:15:00Z' };
 }
 
 export function problem(status: number, extra: ProblemDetails = {}): HttpResponse<ProblemDetails> {

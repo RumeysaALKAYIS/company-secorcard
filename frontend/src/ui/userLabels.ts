@@ -1,16 +1,3 @@
-import type { Role } from '../api/types';
-
-const roleLabels: Record<Role, string> = {
-  Owner: 'Sahip',
-  Sales: 'Satış',
-  Finance: 'Finans',
-  Viewer: 'Görüntüleyici',
-};
-
-export function roleLabel(role: Role): string {
-  return roleLabels[role];
-}
-
 /** "Ayşe Yılmaz" → "AY" (Turkish casing: "i" → "İ"). */
 export function initials(name: string): string {
   return name

@@ -1,5 +1,5 @@
 import { apiUrl, toApiError } from '../api/http';
-import type { LoginRequest } from '../api/types';
+import type { LoginRequest, LoginResponse, RefreshResponse } from '../api/types';
 
 /**
  * Session store (spec 0001, R4/R5). The access token lives in memory only — never in
@@ -43,15 +43,10 @@ function setSnapshot(next: SessionSnapshot): void {
 }
 
 function readToken(body: unknown): string | null {
-  // Tolerates `{ accessToken: { token } }` (contract) and `{ accessToken: "..." }`.
-  if (typeof body !== 'object' || body === null || !('accessToken' in body)) return null;
-  const value = body.accessToken;
-  if (typeof value === 'string') return value;
-  if (typeof value === 'object' && value !== null && 'token' in value) {
-    const token = value.token;
-    return typeof token === 'string' ? token : null;
-  }
-  return null;
+  // Login (`LoginResponse`) and refresh (`RefreshResponse`) both carry `accessToken: string`.
+  // Login may answer without a token (a second factor is required): that is not a session.
+  const value = (body as Partial<LoginResponse | RefreshResponse> | null)?.accessToken;
+  return typeof value === 'string' && value.length > 0 ? value : null;
 }
 
 function authenticate(token: string): void {

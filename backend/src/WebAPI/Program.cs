@@ -73,6 +73,9 @@ builder.Services.AddCors(options =>
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(opt =>
 {
+    // Plan 0001 step 5: the generated TypeScript client mirrors C# nullability (non-null = required).
+    opt.SupportNonNullableReferenceTypes();
+    opt.NonNullableReferenceTypesAsRequired();
     opt.AddSecurityDefinition(
         name: "Bearer",
         securityScheme: new OpenApiSecurityScheme
@@ -89,6 +92,14 @@ builder.Services.AddSwaggerGen(opt =>
 });
 
 WebApplication app = builder.Build();
+
+// Plan 0001 step 5: `dotnet WebAPI.dll --export-openapi <path>` writes the OpenAPI document the
+// frontend's TypeScript client is generated from, then exits. No database, no migrations, no seeder.
+if (OpenApiExport.TryGetPath(args) is { } openApiPath)
+{
+    await OpenApiExport.WriteAsync(app.Services, openApiPath);
+    return;
+}
 
 // Every environment: errors never leak internals (the starter enabled this only in Production).
 app.UseMiddleware<ProblemDetailsMiddleware>();

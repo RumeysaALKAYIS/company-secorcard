@@ -1,8 +1,10 @@
 using System.Reflection;
+using Application.Services.Auth;
 using Application.Services.AuthenticatorService;
 using Application.Services.AuthService;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using NArchitecture.Core.Application.Pipelines.Authorization;
 using NArchitecture.Core.Application.Pipelines.Caching;
 using NArchitecture.Core.Application.Pipelines.Logging;
@@ -48,7 +50,9 @@ public static class ApplicationServiceRegistration
         services.AddSingleton<IMailService, MailKitMailService>(_ => new MailKitMailService(mailSettings));
         services.AddSingleton<ILogger, SerilogFileLogger>(_ => new SerilogFileLogger(fileLogConfiguration));
 
+        services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IAuthService, AuthManager>();
+        services.AddScoped<LoginThrottle>();
         services.AddScoped<IAuthenticatorService, AuthenticatorManager>();
 
         services.AddYamlResourceLocalization();

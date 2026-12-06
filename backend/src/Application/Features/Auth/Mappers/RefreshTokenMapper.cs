@@ -1,4 +1,3 @@
-using Application.Features.Auth.Commands.RevokeToken;
 using Domain.Entities;
 using Riok.Mapperly.Abstractions;
 
@@ -11,6 +10,4 @@ public static partial class RefreshTokenMapper
     public static partial RefreshToken ToRefreshToken(
         NArchitecture.Core.Security.Entities.RefreshToken<Guid, Guid> coreRefreshToken
     );
-
-    public static partial RevokedTokenResponse ToRevokedResponse(RefreshToken refreshToken);
 }

@@ -1,72 +1,81 @@
 using Application.Features.Auth.Commands.Login;
+using Application.Features.Auth.Commands.Logout;
 using Application.Features.Auth.Commands.RefreshToken;
-using Application.Features.Auth.Commands.RevokeToken;
-using Domain.Entities;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.ModelBinding;
-using NArchitecture.Core.Application.Dtos;
+using WebAPI.Controllers.Requests;
 
 namespace WebAPI.Controllers;
 
-[Route("api/[controller]")]
+/// <summary>Anonymous by design: these endpoints create, renew and end a session.</summary>
+[Route("api/auth")]
 [ApiController]
+[AllowAnonymous]
 public class AuthController : BaseController
 {
-    private readonly WebApiConfiguration _configuration;
+    /// <summary>The refresh token cookie: httpOnly, Secure, SameSite=Strict, sent only to /api/auth (AC-5).</summary>
+    public const string RefreshTokenCookieName = "refreshToken";
+    public const string RefreshTokenCookiePath = "/api/auth";
 
-    public AuthController(IConfiguration configuration)
+    [HttpPost("login")]
+    public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)
     {
-        const string configurationSection = "WebAPIConfiguration";
-        _configuration =
-            configuration.GetSection(configurationSection).Get<WebApiConfiguration>()
-            ?? throw new NullReferenceException($"\"{configurationSection}\" section cannot found in configuration.");
-    }
-
-    [HttpPost("Login")]
-    public async Task<IActionResult> Login([FromBody] UserForLoginDto userForLoginDto)
-    {
-        LoginCommand loginCommand = new() { UserForLoginDto = userForLoginDto, IpAddress = getIpAddress() };
-        LoggedResponse result = await Mediator.Send(loginCommand);
+        LoginCommand loginCommand = new()
+        {
+            Email = request.Email,
+            Password = request.Password,
+            AuthenticatorCode = request.AuthenticatorCode,
+            IpAddress = getIpAddress(),
+        };
+        LoggedResponse result = await Mediator.Send(loginCommand, cancellationToken);
 
         if (result.RefreshToken is not null)
-            setRefreshTokenToCookie(result.RefreshToken);
+            setRefreshTokenCookie(result.RefreshToken);
 
         return Ok(result.ToHttpResponse());
     }
 
-    [HttpGet("RefreshToken")]
-    public async Task<IActionResult> RefreshToken()
+    [HttpPost("refresh")]
+    public async Task<IActionResult> Refresh(CancellationToken cancellationToken)
     {
         RefreshTokenCommand refreshTokenCommand = new()
         {
-            RefreshToken = getRefreshTokenFromCookies(),
+            RefreshToken = Request.Cookies[RefreshTokenCookieName] ?? string.Empty,
             IpAddress = getIpAddress(),
         };
-        RefreshedTokensResponse result = await Mediator.Send(refreshTokenCommand);
-        setRefreshTokenToCookie(result.RefreshToken);
-        return Created(uri: "", result.AccessToken);
+        RefreshedTokensResponse result = await Mediator.Send(refreshTokenCommand, cancellationToken);
+        setRefreshTokenCookie(result.RefreshToken);
+        return Ok(result.ToHttpResponse());
     }
 
-    [HttpPut("RevokeToken")]
-    public async Task<IActionResult> RevokeToken([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] string? refreshToken)
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout(CancellationToken cancellationToken)
     {
-        RevokeTokenCommand revokeTokenCommand = new()
+        LogoutCommand logoutCommand = new()
         {
-            Token = refreshToken ?? getRefreshTokenFromCookies(),
+            RefreshToken = Request.Cookies[RefreshTokenCookieName] ?? string.Empty,
             IpAddress = getIpAddress(),
         };
-        RevokedTokenResponse result = await Mediator.Send(revokeTokenCommand);
-        return Ok(result);
+        await Mediator.Send(logoutCommand, cancellationToken);
+        Response.Cookies.Delete(RefreshTokenCookieName, refreshCookieOptions(expires: null));
+        return NoContent();
     }
 
-    private string getRefreshTokenFromCookies()
-    {
-        return Request.Cookies["refreshToken"] ?? throw new ArgumentException("Refresh token is not found in request cookies.");
-    }
+    private void setRefreshTokenCookie(Domain.Entities.RefreshToken refreshToken) =>
+        Response.Cookies.Append(
+            RefreshTokenCookieName,
+            refreshToken.Token,
+            refreshCookieOptions(new DateTimeOffset(refreshToken.ExpirationDate, TimeSpan.Zero))
+        );
 
-    private void setRefreshTokenToCookie(RefreshToken refreshToken)
-    {
-        CookieOptions cookieOptions = new() { HttpOnly = true, Expires = DateTime.UtcNow.AddDays(7) };
-        Response.Cookies.Append(key: "refreshToken", refreshToken.Token, cookieOptions);
-    }
+    private static CookieOptions refreshCookieOptions(DateTimeOffset? expires) =>
+        new()
+        {
+            HttpOnly = true,
+            Secure = true,
+            SameSite = SameSiteMode.Strict,
+            Path = RefreshTokenCookiePath,
+            Expires = expires,
+            IsEssential = true,
+        };
 }

@@ -1,38 +1,35 @@
-using System.Collections.Immutable;
 using Application.Features.Auth.Mappers;
 using Application.Services.Repositories;
+using Application.Services.Security;
 using Domain.Entities;
-using Microsoft.Extensions.Configuration;
 using NArchitecture.Core.Security.JWT;
 
 namespace Application.Services.AuthService;
 
 public class AuthManager : IAuthService
 {
+    /// <summary>Upper bound when walking a rotation chain (a chain is one token per refresh).</summary>
+    private const int MaxChainLength = 10_000;
+
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly ITokenHelper<Guid, int, Guid> _tokenHelper;
-    private readonly TokenOptions _tokenOptions;
+    private readonly TimeProvider _timeProvider;
 
     public AuthManager(
         IRefreshTokenRepository refreshTokenRepository,
         ITokenHelper<Guid, int, Guid> tokenHelper,
-        IConfiguration configuration
+        TimeProvider timeProvider
     )
     {
         _refreshTokenRepository = refreshTokenRepository;
         _tokenHelper = tokenHelper;
-
-        const string tokenOptionsConfigurationSection = "TokenOptions";
-        _tokenOptions =
-            configuration.GetSection(tokenOptionsConfigurationSection).Get<TokenOptions>()
-            ?? throw new NullReferenceException($"\"{tokenOptionsConfigurationSection}\" section cannot found in configuration");
+        _timeProvider = timeProvider;
     }
 
-    public async Task<AccessToken> CreateAccessToken(User user)
+    public Task<AccessToken> CreateAccessToken(User user)
     {
-        // Operation claims are derived from the user's role in 3d (docs/security.md).
-        AccessToken accessToken = _tokenHelper.CreateToken(user, []);
-        return await Task.FromResult(accessToken);
+        AccessToken accessToken = _tokenHelper.CreateToken(user, RoleOperationClaims.For(user.Role));
+        return Task.FromResult(accessToken);
     }
 
     public async Task<RefreshToken> AddRefreshToken(RefreshToken refreshToken)
@@ -41,14 +38,17 @@ public class AuthManager : IAuthService
         return addedRefreshToken;
     }
 
-    public async Task DeleteOldRefreshTokens(Guid userId)
+    public async Task DeleteExpiredRefreshTokens(Guid userId)
     {
         List<RefreshToken> refreshTokens = await _refreshTokenRepository.GetExpiredRefreshTokensAsync(userId);
-        await _refreshTokenRepository.DeleteRangeAsync(refreshTokens);
+        if (refreshTokens.Count > 0)
+            await _refreshTokenRepository.DeleteRangeAsync(refreshTokens);
     }
 
     public async Task<RefreshToken?> GetRefreshTokenByToken(string token)
     {
+        if (string.IsNullOrEmpty(token))
+            return null;
         RefreshToken? refreshToken = await _refreshTokenRepository.GetAsync(predicate: r => r.Token == token);
         return refreshToken;
     }
@@ -60,7 +60,7 @@ public class AuthManager : IAuthService
         string? replacedByToken = null
     )
     {
-        refreshToken.RevokedDate = DateTime.UtcNow;
+        refreshToken.RevokedDate = _timeProvider.GetUtcNow().UtcDateTime;
         refreshToken.RevokedByIp = ipAddress;
         refreshToken.ReasonRevoked = reason;
         refreshToken.ReplacedByToken = replacedByToken;
@@ -69,25 +69,23 @@ public class AuthManager : IAuthService
 
     public async Task<RefreshToken> RotateRefreshToken(User user, RefreshToken refreshToken, string ipAddress)
     {
-        NArchitecture.Core.Security.Entities.RefreshToken<Guid, Guid> newCoreRefreshToken = _tokenHelper.CreateRefreshToken(
-            user,
-            ipAddress
-        );
-        RefreshToken newRefreshToken = RefreshTokenMapper.ToRefreshToken(newCoreRefreshToken);
+        RefreshToken newRefreshToken = await CreateRefreshToken(user, ipAddress);
         await RevokeRefreshToken(refreshToken, ipAddress, reason: "Replaced by new token", newRefreshToken.Token);
         return newRefreshToken;
     }
 
     public async Task RevokeDescendantRefreshTokens(RefreshToken refreshToken, string ipAddress, string reason)
     {
-        RefreshToken? childToken = await _refreshTokenRepository.GetAsync(predicate: r =>
-            r.Token == refreshToken.ReplacedByToken
-        );
-
-        if (childToken?.RevokedDate != null && childToken.ExpirationDate <= DateTime.UtcNow)
-            await RevokeRefreshToken(childToken, ipAddress, reason);
-        else
-            await RevokeDescendantRefreshTokens(refreshToken: childToken!, ipAddress, reason);
+        string? nextToken = refreshToken.ReplacedByToken;
+        for (int step = 0; nextToken is not null && step < MaxChainLength; step++)
+        {
+            RefreshToken? child = await _refreshTokenRepository.GetAsync(predicate: r => r.Token == nextToken);
+            if (child is null)
+                return;
+            if (child.RevokedDate is null)
+                await RevokeRefreshToken(child, ipAddress, reason);
+            nextToken = child.ReplacedByToken;
+        }
     }
 
     public Task<RefreshToken> CreateRefreshToken(User user, string ipAddress)

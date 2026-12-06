@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 using NArchitecture.Core.Mediator;
-using NArchitecture.Core.Security.Extensions;
 
 namespace WebAPI.Controllers;
 
@@ -13,18 +12,6 @@ public class BaseController : ControllerBase
 
     private IMediator? _mediator;
 
-    protected string getIpAddress()
-    {
-        string ipAddress = Request.Headers.ContainsKey("X-Forwarded-For")
-            ? Request.Headers["X-Forwarded-For"].ToString()
-            : HttpContext.Connection.RemoteIpAddress?.MapToIPv4().ToString()
-                ?? throw new InvalidOperationException("IP address cannot be retrieved from request.");
-        return ipAddress;
-    }
-
-    protected Guid getUserIdFromRequest() //todo authentication behavior?
-    {
-        var userId = Guid.Parse(HttpContext.User.GetIdClaim()!);
-        return userId;
-    }
+    /// <summary>The connection's address, recorded on refresh tokens for audit only.</summary>
+    protected string getIpAddress() => HttpContext.Connection.RemoteIpAddress?.MapToIPv4().ToString() ?? "unknown";
 }

@@ -1,95 +1,57 @@
 using Application.Features.Auth.Constants;
-using Application.Services.Repositories;
+using Application.Services.Auth;
+using Application.Services.Localization;
 using Application.Services.Security;
 using Domain.Entities;
 using NArchitecture.Core.Application.Rules;
 using NArchitecture.Core.CrossCuttingConcerns.Exception.Types;
 using NArchitecture.Core.Localization.Abstraction;
-using NArchitecture.Core.Security.Enums;
 
 namespace Application.Features.Auth.Rules;
 
 public class AuthBusinessRules : BaseBusinessRules
 {
-    private readonly IUserRepository _userRepository;
     private readonly ILocalizationService _localizationService;
     private readonly IPasswordService _passwordService;
+    private readonly TimeProvider _timeProvider;
 
     public AuthBusinessRules(
-        IUserRepository userRepository,
         ILocalizationService localizationService,
-        IPasswordService passwordService
+        IPasswordService passwordService,
+        TimeProvider timeProvider
     )
     {
-        _userRepository = userRepository;
         _localizationService = localizationService;
         _passwordService = passwordService;
+        _timeProvider = timeProvider;
     }
 
-    private async Task throwBusinessException(string messageKey)
+    private Task<string> message(string key) => _localizationService.GetProductMessageAsync(key, AuthMessages.SectionName);
+
+    public async Task LoginShouldNotBeLocked(LoginLockState lockState)
     {
-        string message = await _localizationService.GetLocalizedAsync(messageKey, AuthMessages.SectionName);
-        throw new BusinessException(message);
+        if (lockState.IsLocked)
+            throw new LoginLockedException(await message(AuthMessages.LoginLocked), lockState.LockedUntil!.Value);
     }
 
-    public async Task EmailAuthenticatorShouldBeExists(EmailAuthenticator? emailAuthenticator)
+    /// <summary>Unknown email and wrong password end in the same exception and message (AC-2).</summary>
+    public async Task<AuthorizationException> InvalidCredentials() =>
+        new AuthorizationException(await message(AuthMessages.InvalidCredentials));
+
+    /// <summary>Returns the verification result; a wrong password is reported by the caller.</summary>
+    public PasswordCheckResult CheckPassword(User? user, string password)
     {
-        if (emailAuthenticator is null)
-            await throwBusinessException(AuthMessages.EmailAuthenticatorDontExists);
+        if (user is null)
+        {
+            _passwordService.VerifyAgainstDummy(password);
+            return PasswordCheckResult.Failed;
+        }
+        return _passwordService.Verify(user, password);
     }
 
-    public async Task OtpAuthenticatorShouldBeExists(OtpAuthenticator? otpAuthenticator)
-    {
-        if (otpAuthenticator is null)
-            await throwBusinessException(AuthMessages.OtpAuthenticatorDontExists);
-    }
+    public async Task<AuthorizationException> SessionExpired() =>
+        new AuthorizationException(await message(AuthMessages.SessionExpired));
 
-    public async Task OtpAuthenticatorThatVerifiedShouldNotBeExists(OtpAuthenticator? otpAuthenticator)
-    {
-        if (otpAuthenticator is not null && otpAuthenticator.IsVerified)
-            await throwBusinessException(AuthMessages.AlreadyVerifiedOtpAuthenticatorIsExists);
-    }
-
-    public async Task EmailAuthenticatorActivationKeyShouldBeExists(EmailAuthenticator emailAuthenticator)
-    {
-        if (emailAuthenticator.ActivationKey is null)
-            await throwBusinessException(AuthMessages.EmailActivationKeyDontExists);
-    }
-
-    public async Task UserShouldBeExistsWhenSelected(User? user)
-    {
-        if (user == null)
-            await throwBusinessException(AuthMessages.UserDontExists);
-    }
-
-    public async Task UserShouldNotBeHaveAuthenticator(User user)
-    {
-        if (user.AuthenticatorType != AuthenticatorType.None)
-            await throwBusinessException(AuthMessages.UserHaveAlreadyAAuthenticator);
-    }
-
-    public async Task RefreshTokenShouldBeExists(RefreshToken? refreshToken)
-    {
-        if (refreshToken == null)
-            await throwBusinessException(AuthMessages.RefreshDontExists);
-    }
-
-    public async Task RefreshTokenShouldBeActive(RefreshToken refreshToken)
-    {
-        if (refreshToken.RevokedDate != null && DateTime.UtcNow >= refreshToken.ExpirationDate)
-            await throwBusinessException(AuthMessages.InvalidRefreshToken);
-    }
-
-    public async Task UserEmailShouldBeNotExists(string email)
-    {
-        bool doesExists = await _userRepository.AnyAsync(predicate: u => u.Email == email);
-        if (doesExists)
-            await throwBusinessException(AuthMessages.UserMailAlreadyExists);
-    }
-
-    public async Task UserPasswordShouldBeMatch(User user, string password)
-    {
-        if (_passwordService.Verify(user, password) is PasswordCheckResult.Failed)
-            await throwBusinessException(AuthMessages.PasswordDontMatch);
-    }
+    public bool IsRefreshTokenActive(RefreshToken refreshToken) =>
+        refreshToken.RevokedDate is null && refreshToken.ExpirationDate > _timeProvider.GetUtcNow().UtcDateTime;
 }

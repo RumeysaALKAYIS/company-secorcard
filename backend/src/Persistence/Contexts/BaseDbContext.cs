@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using Application.Services.Tenancy;
 using Domain.Entities;
 using Domain.Tenancy;
@@ -16,6 +16,7 @@ public class BaseDbContext : DbContext
     public DbSet<RefreshToken> RefreshTokens { get; set; }
     public DbSet<User> Users { get; set; }
     public DbSet<Organization> Organizations { get; set; }
+    public DbSet<LoginAttempt> LoginAttempts { get; set; }
 
     public BaseDbContext(DbContextOptions<BaseDbContext> dbContextOptions, ICurrentTenant currentTenant)
         : base(dbContextOptions)

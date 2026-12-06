@@ -36,7 +36,7 @@
 - Branch ve commit: `docs/git.md`.
 
 ## Error handling
-- Tek desen: nArchitecture exception middleware'i → **ProblemDetails (RFC 7807)**.
+- Tek desen: `WebAPI.Errors.ProblemDetailsMiddleware` (nArchitecture'ın middleware'inin yerine, `docs/architecture.md`) → **ProblemDetails (RFC 7807)**.
   `BusinessException` → 400 · `ValidationException` → 400 (alan bazında hatalar) ·
   `SessionInvalidException` (oturum yok/geçersiz, hatalı kimlik bilgisi) → 401 · `AuthorizationException` (eksik operation claim) → 403 · `NotFoundException` → 404 (ayrıntı: `docs/security.md`).
 - İş kuralı ihlali `Features/<X>/Rules` içinde `BusinessException` fırlatır; mesaj anahtarı

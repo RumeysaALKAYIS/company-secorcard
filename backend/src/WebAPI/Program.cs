@@ -8,6 +8,7 @@ using NArchitecture.Core.Persistence.WebApi;
 using NArchitecture.Core.Security.JWT;
 using NArchitecture.Core.Security.WebApi.Swagger.Extensions;
 using Persistence;
+using Persistence.Seed;
 using Swashbuckle.AspNetCore.SwaggerUI;
 using WebAPI;
 using WebAPI.Errors;
@@ -104,6 +105,13 @@ if (app.Environment.IsDevelopment())
 
 app.UseDbMigrationApplier();
 
+// R11: demo organizations and users exist only in Development (never in other environments).
+if (app.Environment.IsDevelopment())
+{
+    using IServiceScope scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<DevelopmentSeeder>().SeedAsync();
+}
+
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -112,7 +120,7 @@ app.UseResponseLocalization();
 
 app.MapControllers();
 
-app.Run();
+await app.RunAsync();
 
 /// <summary>Entry point; public for WebApplicationFactory in Integration.Tests.</summary>
 public partial class Program;

@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NArchitecture.Core.Persistence.DependencyInjection;
 using Persistence.Contexts;
 using Persistence.Repositories;
+using Persistence.Seed;
 
 namespace Persistence;
 
@@ -28,6 +29,8 @@ public static class PersistenceServiceRegistration
         services.AddScoped<ILoginAttemptRepository, LoginAttemptRepository>();
         services.AddScoped<IOrganizationRepository, OrganizationRepository>();
         services.AddScoped<ICustomerRepository, CustomerRepository>();
+
+        services.AddScoped<DevelopmentSeeder>();
 
         return services;
     }

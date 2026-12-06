@@ -21,6 +21,17 @@
 - **Fast/full ayrımı seçiciyle yapılır (Two speeds, kural 4):** entegrasyon testleri
   `[Trait("Category", "Integration")]` taşır. Fast adımı bu trait'i hariç tutar, full-only adımı
   yalnız onu çalıştırır — sonradan eklenen bir test mutlaka birinde çalışır.
+- **Çalıştırma (repo kökünden):** `./scripts/check --fast` (iç döngü) · `./scripts/check` (tam).
+  Tek başına: `sh scripts/backend-tests.sh --filter-not-trait "Category=Integration"` (birim +
+  mimari), `sh scripts/backend-tests.sh --filter-trait "Category=Integration"` (entegrasyon; önce
+  `dotnet build backend/Secorcard.slnx -c Release`), `npm run --prefix frontend test -- --run`.
+  `backend-tests.sh` seçim sıfır test çalıştırırsa kırmızıdır (`docs/conventions.md` Known traps).
+  Windows'ta `pg_isready` için PostgreSQL `bin` klasörü (`C:\Program Files\PostgreSQL\18\bin`)
+  PATH'te olmalıdır; yoksa `integration-tests` ön koşulu R-13 ile durur.
+- **API sözleşmesi:** backend API'si değişince `frontend/openapi.json` ve
+  `frontend/src/api/schema.d.ts` yeniden üretilip commit edilir (komutlar `scripts/api-contract.sh`
+  başlığında); `api-contract` adımı sapmayı yakalar. Frontend test stub'ları üretilmiş tiplerle
+  yazılır, böylece sözleşme değişikliği typecheck'te kırmızıya döner.
 - **Test isimlendirme:** `docs/conventions.md` "Naming"; kural testleri `[Trait("Rule", "Dn")]`.
 - **Veritabanı (entegrasyon):** yerel PostgreSQL 18 servisi (geliştirici makinesi) / `postgres:18`
   servis konteyneri (CI). Bağlantı `SECORCARD_TEST_PG` ortam değişkeninden (sunucu, kullanıcı,
@@ -30,7 +41,8 @@
   Testler arası izolasyon: her test kendi kurumunu (Organization) oluşturur.
 - **Determinism:** backend saati `FakeTimeProvider` (Microsoft.Extensions.TimeProvider.Testing) ile
   sabit; kurum saat dilimi testte açıkça `Europe/Istanbul`. Frontend: `TZ=Europe/Istanbul`, locale
-  `tr-TR`, `vi.useFakeTimers()` ile sabit saat, sahte veri MSW ile; animasyonlar uygulamanın test
+  `tr-TR`, saate bağlı frontend mantığı olduğunda `vi.useFakeTimers()` (spec 0001'de yok: dönem
+  etiketi sunucudan gelir), sahte veri MSW ile (eşleşmeyen istek testi düşürür); animasyonlar uygulamanın test
   anahtarı ve `prefers-reduced-motion: reduce` ile kapalı.
 - **UI kanıtı (ekran görüntüsü):** VERIFY'da başsız tarayıcıyla, deterministik modda ve stub'lı
   veriyle; araç walking skeleton'da seçilir (Evidence for UI criteria).

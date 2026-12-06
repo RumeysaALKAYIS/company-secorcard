@@ -80,10 +80,19 @@
 - `İŞ-055` gibi Türkçe karakterli numaralar URL, dosya adı ve Excel içe aktarımında kodlama /
   normalizasyon sorunu çıkarır — saklarken ve ararken Unicode NFC + ordinal karşılaştırma; URL'de
   Guid — from bootstrap 2026-12-06.
+- PostgreSQL Windows kurulumunda `initdb`, `Turkish_Türkiye.1254` gibi ASCII dışı locale adlarını
+  reddeder — `--locale C` ile kur (sıralama ve karşılaştırma uygulamada `tr-TR` ile yapılır) —
+  from plan 0001 (A-1), 2026-12-06.
+- `dotnet test --solution` trait filtresiyle eşleşmeyen projelerde 8 ("sıfır test") ile çıkar;
+  `--ignore-exit-code 8` tek başına tüm seçim boşken de yeşil verir — test adımları
+  `scripts/backend-tests.sh` ile çalışır, toplam 0 ise kırmızı — from plan 0001, 2026-12-06.
+- Kökte `global.json` yoksa `dotnet` en yeni SDK'ya (11) düşer ve `dotnet test --solution` eski
+  VSTest moduna geçer (MSB1001) — `global.json` repo kökündedir — from plan 0001, 2026-12-06.
 
 ## Enforced by tooling
-<!-- Walking skeleton'da devreye girer; o zamana kadar yalnızca hedef. -->
-- C# derleyicisi: `Nullable=enable`, `TreatWarningsAsErrors=true` (`backend/Directory.Build.props`).
-- `dotnet format --verify-no-changes` (biçim) ve .NET analyzer'ları.
-- TypeScript `strict`, `tsc --noEmit`; ESLint.
-- Mimari kurallar ve yasaklar: `backend/tests/Architecture.Tests` (`docs/architecture.md`).
+- C# derleyicisi: `Nullable=enable`, `TreatWarningsAsErrors=true` (`backend/Directory.Build.props`) — `backend-build`.
+- CSharpier 1.3.0 biçim kontrolü (`dotnet csharpier check backend`, A-2) — `backend-format`.
+- TypeScript `strict` (`tsc -b --noEmit`) — `web-typecheck`; ESLint `--max-warnings 0` — `web-lint`.
+- Mimari kurallar ve yasaklar: `backend/tests/Architecture.Tests` (`docs/architecture.md`) — `backend-unit-tests`.
+- API sözleşmesi: üretilmiş istemci backend'le eşleşir (`scripts/api-contract.sh`) — `api-contract`.
+- Bağımlılık açıkları: `backend-vulnerable`, `web-audit`.

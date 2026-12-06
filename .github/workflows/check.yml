@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json   # SDK 10 + Microsoft.Testing.Platform (plan 0001)
       - uses: actions/setup-node@v4
         with:
           node-version: 26

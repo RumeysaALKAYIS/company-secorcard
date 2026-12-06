@@ -196,3 +196,57 @@ describe('session — sekmeler arası yenileme (M-2)', () => {
     expect(session.getSnapshot()).toEqual({ status: 'authenticated', expired: false });
   });
 });
+
+describe('session — kilit tutan yenilemenin zaman aşımı (N-5)', () => {
+  it('yanıt vermeyen yenileme 15 sn sonra iptal edilir: oturum doldu, kilidi bekleyen sekme ilerler', async () => {
+    const fake = installFakeLocks();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      let refreshCalls = 0;
+      let firstAborted = false;
+      server.use(
+        http.post('/api/auth/refresh', ({ request }) => {
+          refreshCalls += 1;
+          if (refreshCalls > 1) return HttpResponse.json(tokenResponse('b-erisim'));
+          // The first refresh never answers (dead network); only the client can give up on it.
+          request.signal.addEventListener('abort', () => {
+            firstAborted = true;
+          });
+          return new Promise<never>(() => undefined);
+        }),
+        http.get('/api/me', () => problem(401)),
+      );
+      const tabA = await openTab();
+      const tabB = await openTab();
+
+      // A's request needs a refresh; B starts up while A's refresh holds the lock.
+      const requestA = tabA.getJson('/api/me').then(
+        () => 'resolved',
+        (error: unknown) => error,
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      const startB = tabB.bootstrap();
+
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(refreshCalls).toBe(1);
+      expect(tabA.getSnapshot()).toEqual({ status: 'unknown', expired: false });
+      expect(tabB.getSnapshot()).toEqual({ status: 'unknown', expired: false });
+
+      expect(firstAborted).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+      // tabA is its own module copy, so its SessionExpiredError is a different class: match by name.
+      await expect(requestA).resolves.toMatchObject({ name: 'SessionExpiredError' });
+      expect(firstAborted).toBe(true);
+      expect(tabA.getSnapshot()).toEqual({ status: 'anonymous', expired: true });
+
+      await startB;
+      expect(refreshCalls).toBe(2);
+      expect(tabB.getSnapshot()).toEqual({ status: 'authenticated', expired: false });
+      expect(fake.requested).toEqual(['secorcard-refresh', 'secorcard-refresh']);
+    } finally {
+      vi.useRealTimers();
+      fake.uninstall();
+    }
+  });
+});

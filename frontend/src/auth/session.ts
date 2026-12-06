@@ -62,16 +62,33 @@ function send(path: string, init: RequestInit = {}): Promise<Response> {
   return fetch(apiUrl(path), { ...init, headers, credentials: 'same-origin' });
 }
 
+/**
+ * A refresh that has not answered by then counts as failed (review 2, N-5): it runs while holding
+ * the cross-tab lock, so a hanging network would otherwise block every tab's refresh and startup.
+ */
+const REFRESH_TIMEOUT_MS = 15_000;
+
 async function doRefresh(): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort();
+  }, REFRESH_TIMEOUT_MS);
   try {
-    const response = await fetch(apiUrl('/api/auth/refresh'), { method: 'POST', credentials: 'same-origin' });
+    const response = await fetch(apiUrl('/api/auth/refresh'), {
+      method: 'POST',
+      credentials: 'same-origin',
+      signal: controller.signal,
+    });
     if (!response.ok) return false;
     const token = readToken(await response.json());
     if (token === null) return false;
     authenticate(token);
     return true;
   } catch {
+    // Network error, unreadable body or timeout (AbortError): the refresh failed.
     return false;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

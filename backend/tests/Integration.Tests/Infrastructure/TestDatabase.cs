@@ -60,6 +60,17 @@ public sealed class TestDatabase : IAsyncLifetime
         return new NpgsqlConnectionStringBuilder(_maintenanceConnectionString) { Database = name }.ConnectionString;
     }
 
+    /// <summary>Whether the database a connection string names exists on the server.</summary>
+    public async Task<bool> ExistsAsync(string connectionString)
+    {
+        string name = new NpgsqlConnectionStringBuilder(connectionString).Database!;
+        await using NpgsqlConnection connection = new(_maintenanceConnectionString);
+        await connection.OpenAsync();
+        await using NpgsqlCommand command = new("SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @name)", connection);
+        command.Parameters.AddWithValue("name", name);
+        return (bool)(await command.ExecuteScalarAsync())!;
+    }
+
     /// <summary>A fresh, migrated database for tests that must see an empty schema (e.g. the seeder).</summary>
     public async Task<string> CreateMigratedDatabaseAsync()
     {

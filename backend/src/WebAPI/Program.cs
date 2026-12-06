@@ -113,9 +113,12 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-// Creates the database if needed and applies pending migrations before anything queries it (VERIFY V-1:
-// nArchitecture's UseDbMigrationApplier skips migrating when it cannot connect, i.e. when the database does not exist yet).
-await app.Services.ApplyMigrationsAsync();
+// Development only (Database:ApplyMigrationsOnStartup, review 2 N-4): creates the database if needed and
+// applies pending migrations before the seeder queries it (VERIFY V-1: nArchitecture's
+// UseDbMigrationApplier skips migrating when it cannot connect, i.e. when the database does not exist
+// yet). Other environments migrate in a separate deployment step (docs/architecture.md).
+if (app.Configuration.GetValue<bool>(PersistenceServiceRegistration.ApplyMigrationsOnStartupKey))
+    await app.Services.ApplyMigrationsAsync();
 
 // R11: demo organizations and users exist only in Development (never in other environments).
 if (app.Environment.IsDevelopment())

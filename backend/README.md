@@ -35,7 +35,11 @@ Parola: `DevelopmentSeed:Password`. Kurumların mali yılı Ocak'ta başlar, saa
 dotnet run --project backend/src/WebAPI --launch-profile WebAPI.Console.Development
 ```
 
-Açılışta veritabanı yoksa oluşturulur ve migration'lar seed'den önce uygulanır (`ApplyMigrationsAsync`).
+Development'ta açılışta veritabanı yoksa oluşturulur ve migration'lar seed'den önce uygulanır
+(`ApplyMigrationsAsync`; `Database:ApplyMigrationsOnStartup` yalnız `appsettings.Development.json`'da
+`true`). Diğer ortamlarda uygulama veritabanını oluşturmaz ve migrate etmez: migration ayrı dağıtım
+adımıdır (ör. `dotnet ef migrations bundle`, DDL yetkili kullanıcıyla) — `docs/architecture.md`
+"Veritabanı migration'ları".
 
 ## Testler
 

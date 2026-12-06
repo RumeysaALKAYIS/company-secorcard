@@ -137,6 +137,69 @@ public class RefreshTests : IClassFixture<ApiFactory>
             Assert.Equal(HttpStatusCode.Unauthorized, (await _client.RefreshAsync(winner.Cookie!.Value)).Response.StatusCode);
     }
 
+    /// <summary>
+    /// Review 2 N-1: a reuse that walks the chain while the legitimate holder rotates a descendant at
+    /// the same moment must not leave a live, detached successor — every revocation is conditional and
+    /// never rewrites <c>ReplacedByToken</c>, and every link of the chain is read from the database.
+    /// </summary>
+    [Fact]
+    public async Task ReuseRacingADescendantRefresh_LeavesNoUsableToken()
+    {
+        const int replaysPerIteration = 16;
+        for (int iteration = 0; iteration < 50; iteration++)
+        {
+            TestUser user = await _factory.CreateOrganizationWithUserAsync();
+            string first = (await _client.LoginAsync(user)).Cookie!.Value;
+            LoginResult second = await _client.RefreshAsync(first);
+            Assert.Equal(HttpStatusCode.OK, second.Response.StatusCode);
+            string secondCookie = second.Cookie!.Value;
+
+            // The refresh of the successor and replays of the rotated first token arrive together. The
+            // replays start 0–4.9 ms later (five sweeps in 0.03125 ms steps; the refresh path is
+            // longer), so that some chain walk reads the successor just before its rotation and writes
+            // just after it.
+            Task<LoginResult> descendantRefresh = _client.RefreshAsync(secondCookie);
+            LoginResult[] replays = await Task.WhenAll(
+                Enumerable
+                    .Range(0, replaysPerIteration)
+                    .Select(async k =>
+                    {
+                        await spinAsync(TimeSpan.FromMilliseconds(iteration % 10 * 0.5 + k * 0.03125));
+                        return await _client.RefreshAsync(first);
+                    })
+            );
+            LoginResult rotated = await descendantRefresh;
+
+            Assert.All(replays, r => Assert.Equal(HttpStatusCode.Unauthorized, r.Response.StatusCode));
+            int active = (await activeRefreshTokensAsync(user.Id)).Count;
+            Assert.True(active == 0, $"Iteration {iteration}: {active} refresh token(s) of the chain still active.");
+            List<string> cookies = [first, secondCookie];
+            if (rotated.Response.StatusCode == HttpStatusCode.OK)
+                cookies.Add(rotated.Cookie!.Value);
+            foreach (string cookie in cookies)
+                Assert.Equal(HttpStatusCode.Unauthorized, (await _client.RefreshAsync(cookie)).Response.StatusCode);
+        }
+    }
+
+    /// <summary>Waits for sub-millisecond spans (Task.Delay is too coarse for this).</summary>
+    private static Task spinAsync(TimeSpan duration) =>
+        Task.Run(() =>
+        {
+            System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+            while (watch.Elapsed < duration)
+                Thread.SpinWait(20);
+        });
+
+    private async Task<List<Domain.Entities.RefreshToken>> activeRefreshTokensAsync(Guid userId)
+    {
+        using IServiceScope scope = _factory.Services.CreateScope();
+        BaseDbContext context = scope.ServiceProvider.GetRequiredService<BaseDbContext>();
+        return await context
+            .RefreshTokens.IgnoreQueryFilters()
+            .Where(r => r.UserId == userId && r.RevokedDate == null)
+            .ToListAsync(TestContext.Current.CancellationToken);
+    }
+
     /// <summary>Review 1 L-5: expired refresh tokens are removed from the database, not only soft-deleted.</summary>
     [Fact]
     public async Task ExpiredRefreshTokens_ArePermanentlyDeleted()

@@ -14,8 +14,10 @@ public interface IRefreshTokenRepository : IAsyncRepository<RefreshToken, Guid>,
 
     /// <summary>
     /// Revokes the token only if nobody revoked it yet — one conditional UPDATE
-    /// (<c>WHERE Id = @id AND RevokedDate IS NULL</c>). False: another request used it first
-    /// (review 1 M-1).
+    /// (<c>WHERE Id = @id AND RevokedDate IS NULL</c>). False: another request revoked it first
+    /// (review 1 M-1). Every revocation goes through here, never through <c>UpdateAsync</c>
+    /// (review 2 N-1): only the revocation columns are written, and <c>ReplacedByToken</c> only when
+    /// <paramref name="replacedByToken"/> is given (a rotation); null leaves it untouched.
     /// </summary>
     Task<bool> TryRevokeAsync(
         Guid id,

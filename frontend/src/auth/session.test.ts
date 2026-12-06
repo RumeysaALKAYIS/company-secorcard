@@ -399,3 +399,43 @@ describe('session — kilit tutan yenilemenin zaman aşımı (N-5)', () => {
     }
   });
 });
+
+describe('session — kilit tutan çıkışın zaman aşımı (review 3, R3-1)', () => {
+  it('yanıt vermeyen çıkış 15 sn sonra başarısız sayılır: oturum sürer, kilit bırakılır', async () => {
+    const fake = installFakeLocks();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      resetSessionForTests('erisim');
+      let logoutAborted = false;
+      server.use(
+        http.post('/api/auth/logout', ({ request }) => {
+          // Dead network: only the client can give up on this request.
+          request.signal.addEventListener('abort', () => {
+            logoutAborted = true;
+          });
+          return new Promise<never>(() => undefined);
+        }),
+        http.post('/api/auth/refresh', () => HttpResponse.json(tokenResponse('b-erisim'))),
+      );
+
+      const result = session.logout();
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(logoutAborted).toBe(false);
+      expect(session.getSnapshot()).toEqual({ status: 'authenticated', expired: false });
+
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(result).resolves.toEqual({ kind: 'failed', correlationId: undefined });
+      expect(logoutAborted).toBe(true);
+      expect(session.getSnapshot()).toEqual({ status: 'authenticated', expired: false });
+
+      // The lock was released: another tab's startup refresh still gets it.
+      const tabB = await openTab();
+      await tabB.bootstrap();
+      expect(tabB.getSnapshot()).toEqual({ status: 'authenticated', expired: false });
+      expect(fake.requested).toEqual(['secorcard-refresh', 'secorcard-refresh']);
+    } finally {
+      vi.useRealTimers();
+      fake.uninstall();
+    }
+  });
+});

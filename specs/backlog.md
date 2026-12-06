@@ -35,3 +35,31 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
   2026-12-06 — Severity: low — Recommendation: ikinci faktör spec'i gelince Türkçeleştir ve
   sınırla; gelmezse kodu ve MailKit'i kaldır — Deferred by: agent (ADR-0002), 2026-12-06, ikinci
   faktörü ayarlayan uç nokta yok, bu dilimde ölü kod
+- **B-7** — Kilitli girişte `Retry-After` / `lockedUntil` erken çıkabiliyor (en eski kayıt, birazdan
+  silinecek reddedilmiş bir deneme olabilir) — Source: review 2 N-3, spec 0001, 2026-12-06 —
+  Severity: low — Recommendation: kilit bitişini yalnız değerlendirilmiş denemelerden hesapla
+  (kayda "beklemede/başarısız" işareti) — Deferred by: agent (ADR-0002), 2026-12-06, güvenlik sınırı
+  (pencere başına ≤5 değerlendirme) korunuyor, yalnız kullanıcı deneyimi
+- **B-8** — Oturum kenar durumları (frontend): (a) çıkışta 401 sonrası yenileme ağ hatasıyla
+  düşerse oturum yalnız yerelde biter, çerez kalabilir — yenileme sonucu üç durumlu olmalı;
+  (b) bilinçli çıkıştan hemen sonra bekleyen bir istek "Oturumunuzun süresi doldu" gösterebiliyor;
+  (c) "Tekrar dene" sonrası odak `<body>`'ye düşüyor; (d) yeni access token'ı sekmeler arasında
+  BroadcastChannel ile paylaşmak (her sekme sırayla kendi rotasyonunu yapıyor) — Source: review 1–3
+  düzeltme turları (L-3, L-4, M-2, review 3 I-2), spec 0001, 2026-12-06 — Severity: low —
+  Recommendation: oturum yönetimine dokunan sonraki spec'te birlikte ele al — Deferred by: agent
+  (ADR-0002), 2026-12-06, 2 düzeltme turundan sonra açık kalan low kenar durumlar
+- **B-9** — Backend artıkları: (a) `LoginCommand` hâlâ `_userRepository.UpdateAsync(user)` ile tam
+  satır yazıyor (Known trap: `UpdateAsync` eşzamanlı yazımı ezer); (b) `LoginAttempts` tüm e-posta
+  budaması `AttemptedAt` üzerinde indekssiz tarıyor; (c) eski dev veritabanlarında soft-delete
+  edilmiş refresh token satırları kalıyor — Source: review 1–2 düzeltme turları, spec 0001,
+  2026-12-06 — Severity: low — Recommendation: (a) kullanıcı güncellemelerini koşullu/alan bazlı
+  yap, (b) `AttemptedAt` indeksi migration'ı, (c) tek seferlik temizlik — Deferred by: agent
+  (ADR-0002), 2026-12-06, bugünkü ölçekte etkisiz
+- **B-10** — Test güvenilirliği: (a) refresh yarışı testi
+  (`ReuseRacingADescendantRefresh_LeavesNoUsableToken`) eski kodda olasılıklı kırmızı — iki
+  sıralamayı sahte repository ile deterministik dayatan bir Application birim testi eklenmeli;
+  (b) `TestDatabase.DisposeAsync` bir kez başarısız olup veritabanı bıraktı (neden kaydedilmedi;
+  1 saatlik temizlik yakalıyor) — Source: review 3 I-3, review 2 düzeltme turu, spec 0001,
+  2026-12-06 — Severity: low — Recommendation: deterministik birim testi; dispose hatasını loglayıp
+  sınıflandır — Deferred by: agent (ADR-0002), 2026-12-06, mevcut testler yeşil ve davranış kod
+  gerekçesiyle güvence altında

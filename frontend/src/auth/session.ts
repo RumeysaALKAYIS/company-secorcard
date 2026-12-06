@@ -63,7 +63,7 @@ function send(path: string, init: RequestInit = {}): Promise<Response> {
 }
 
 /**
- * A refresh that has not answered by then counts as failed (review 2, N-5): it runs while holding
+ * A refresh (or logout, review 3 R3-1) that has not answered by then counts as failed (review 2, N-5): it runs while holding
  * the cross-tab lock, so a hanging network would otherwise block every tab's refresh and startup.
  */
 const REFRESH_TIMEOUT_MS = 15_000;
@@ -122,14 +122,30 @@ function refreshOnce(): Promise<boolean> {
 }
 
 /**
+ * One POST /api/auth/logout, aborted after REFRESH_TIMEOUT_MS (review 3, R3-1): logout also holds
+ * the cross-tab lock, so a hanging request must not block every tab. Rejects on timeout.
+ */
+async function sendLogoutOnce(): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort();
+  }, REFRESH_TIMEOUT_MS);
+  try {
+    return await send('/api/auth/logout', { method: 'POST', signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * POST /api/auth/logout; on 401 (expired access token) renews it with `refresh` and retries once.
  * Resolves to null on a network error; never rejects.
  */
 async function sendLogout(refresh: () => Promise<boolean>): Promise<Response | null> {
   try {
-    let response = await send('/api/auth/logout', { method: 'POST' });
+    let response = await sendLogoutOnce();
     if (response.status === 401 && (await refresh())) {
-      response = await send('/api/auth/logout', { method: 'POST' });
+      response = await sendLogoutOnce();
     }
     return response;
   } catch {

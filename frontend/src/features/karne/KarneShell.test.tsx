@@ -121,4 +121,64 @@ describe('Karne kabuğu (AC-1, AC-5, AC-7, AC-8)', () => {
     expect(logoutCalls).toBe(1);
     expect(screen.queryByText(/Oturumunuzun süresi doldu/)).toBeNull();
   });
+
+  it('Çıkış sunucu hatası (500) → Karne\'de kalır, uyarı ve destek kodu; tekrar denenebilir', async () => {
+    let logoutCalls = 0;
+    const gate = deferred();
+    server.use(
+      http.post('/api/auth/logout', async () => {
+        logoutCalls += 1;
+        if (logoutCalls > 1) return new HttpResponse(null, { status: 204 });
+        await gate.promise;
+        return problem(500, { title: 'Beklenmeyen hata', correlationId: '0193f7c2-cikis-hata' });
+      }),
+    );
+    const { user } = openKarne();
+    await screen.findByText('Ayşe Yılmaz');
+
+    await user.click(screen.getByRole('button', { name: 'Çıkış' }));
+    // While busy the button is disabled; browsers move focus off a disabled element (jsdom does not).
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Çıkış' }).disabled).toBe(true);
+    (document.activeElement as HTMLElement).blur();
+    gate.resolve();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Çıkış tamamlanamadı. Lütfen tekrar deneyin. Destek kodu: 0193f7c2-cikis-hata');
+    expect(screen.queryByRole('heading', { name: 'Giriş yap' })).toBeNull();
+    expect(screen.getByRole('region', { name: heroCards[0][0] })).toBeTruthy();
+    const logout = screen.getByRole<HTMLButtonElement>('button', { name: 'Çıkış' });
+    expect(logout.disabled).toBe(false);
+    expect(document.activeElement).toBe(logout);
+
+    // "Çıkış" still works: the retry ends the session.
+    await user.click(logout);
+
+    expect(await screen.findByRole('heading', { name: 'Giriş yap' })).toBeTruthy();
+    expect(logoutCalls).toBe(2);
+  });
+
+  it('Çıkış ağ hatası → Karne\'de kalır, uyarı', async () => {
+    server.use(http.post('/api/auth/logout', () => HttpResponse.error()));
+    const { user } = openKarne();
+    await screen.findByText('Ayşe Yılmaz');
+
+    await user.click(screen.getByRole('button', { name: 'Çıkış' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Çıkış tamamlanamadı. Lütfen tekrar deneyin.');
+    expect(screen.queryByRole('heading', { name: 'Giriş yap' })).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Çıkış' }).disabled).toBe(false);
+  });
+
+  it('Çıkış 401 (oturum zaten bitmiş) → Giriş', async () => {
+    // Access token rejected and no refresh cookie left (default refresh handler answers 401).
+    server.use(http.post('/api/auth/logout', () => problem(401)));
+    const { user } = openKarne();
+    await screen.findByText('Ayşe Yılmaz');
+
+    await user.click(screen.getByRole('button', { name: 'Çıkış' }));
+
+    expect(await screen.findByRole('heading', { name: 'Giriş yap' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 });

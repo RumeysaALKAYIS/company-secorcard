@@ -28,3 +28,4 @@ TestResults/
 .vs/
 node_modules/
 dist/
+.claude/worktrees/

@@ -9,12 +9,12 @@ using Persistence.Contexts;
 namespace Integration.Tests.Auth;
 
 [Trait("Category", "Integration")]
-public class LoginTests : IClassFixture<ApiFactory>
+public class LoginTests : IClassFixture<IsolatedApiFactory>
 {
-    private readonly ApiFactory _factory;
+    private readonly IsolatedApiFactory _factory;
     private readonly HttpClient _client;
 
-    public LoginTests(ApiFactory factory)
+    public LoginTests(IsolatedApiFactory factory)
     {
         _factory = factory;
         _client = factory.CreateApiClient();

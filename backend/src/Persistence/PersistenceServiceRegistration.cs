@@ -10,18 +10,29 @@ namespace Persistence;
 
 public static class PersistenceServiceRegistration
 {
-    public static IServiceCollection AddPersistenceServices(this IServiceCollection services, IConfiguration configuration)
+    public const string ConnectionStringName = "BaseDb";
+
+    public static IServiceCollection AddPersistenceServices(this IServiceCollection services)
     {
-        services.AddDbContext<BaseDbContext>(options => options.UseNpgsql(configuration.GetConnectionString("BaseDb")));
+        // Resolved lazily so hosts and tests can supply the connection string through any configuration source.
+        services.AddDbContext<BaseDbContext>(
+            (serviceProvider, options) =>
+                options.UseNpgsql(getConnectionString(serviceProvider.GetRequiredService<IConfiguration>()))
+        );
         services.AddDbMigrationApplier(serviceProvider => serviceProvider.GetRequiredService<BaseDbContext>());
 
         services.AddScoped<IEmailAuthenticatorRepository, EmailAuthenticatorRepository>();
-        services.AddScoped<IOperationClaimRepository, OperationClaimRepository>();
         services.AddScoped<IOtpAuthenticatorRepository, OtpAuthenticatorRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
-        services.AddScoped<IUserOperationClaimRepository, UserOperationClaimRepository>();
 
         return services;
     }
+
+    private static string getConnectionString(IConfiguration configuration) =>
+        configuration.GetConnectionString(ConnectionStringName) is { Length: > 0 } configured
+            ? configured
+            : throw new InvalidOperationException(
+                $"Connection string \"{ConnectionStringName}\" is not configured (see backend/README.md)."
+            );
 }

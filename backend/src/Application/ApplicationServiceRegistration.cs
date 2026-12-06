@@ -1,7 +1,6 @@
-﻿using System.Reflection;
+using System.Reflection;
 using Application.Services.AuthenticatorService;
 using Application.Services.AuthService;
-using Application.Services.UsersService;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using NArchitecture.Core.Application.Pipelines.Authorization;
@@ -51,7 +50,6 @@ public static class ApplicationServiceRegistration
 
         services.AddScoped<IAuthService, AuthManager>();
         services.AddScoped<IAuthenticatorService, AuthenticatorManager>();
-        services.AddScoped<IUserService, UserManager>();
 
         services.AddYamlResourceLocalization();
 

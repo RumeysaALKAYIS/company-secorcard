@@ -28,7 +28,7 @@ builder.Services.AddApplicationServices(
     tokenOptions: builder.Configuration.GetSection("TokenOptions").Get<TokenOptions>()
         ?? throw new InvalidOperationException("TokenOptions section cannot found in configuration.")
 );
-builder.Services.AddPersistenceServices(builder.Configuration);
+builder.Services.AddPersistenceServices();
 builder.Services.AddInfrastructureServices();
 builder.Services.AddHttpContextAccessor();
 

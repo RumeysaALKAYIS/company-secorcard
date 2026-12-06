@@ -1,6 +1,6 @@
 using Application.Features.Auth.Rules;
 using Application.Services.AuthService;
-using Application.Services.UsersService;
+using Application.Services.Repositories;
 using Domain.Entities;
 using NArchitecture.Core.Mediator;
 using NArchitecture.Core.Security.JWT;
@@ -27,13 +27,17 @@ public class RefreshTokenCommand : IRequest<RefreshedTokensResponse>
     public class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCommand, RefreshedTokensResponse>
     {
         private readonly IAuthService _authService;
-        private readonly IUserService _userService;
+        private readonly IUserRepository _userRepository;
         private readonly AuthBusinessRules _authBusinessRules;
 
-        public RefreshTokenCommandHandler(IAuthService authService, IUserService userService, AuthBusinessRules authBusinessRules)
+        public RefreshTokenCommandHandler(
+            IAuthService authService,
+            IUserRepository userRepository,
+            AuthBusinessRules authBusinessRules
+        )
         {
             _authService = authService;
-            _userService = userService;
+            _userRepository = userRepository;
             _authBusinessRules = authBusinessRules;
         }
 
@@ -50,10 +54,7 @@ public class RefreshTokenCommand : IRequest<RefreshedTokensResponse>
                 );
             await _authBusinessRules.RefreshTokenShouldBeActive(refreshToken);
 
-            User? user = await _userService.GetAsync(
-                predicate: u => u.Id == refreshToken.UserId,
-                cancellationToken: cancellationToken
-            );
+            User? user = await _userRepository.GetForAuthenticationByIdAsync(refreshToken.UserId, cancellationToken);
             await _authBusinessRules.UserShouldBeExistsWhenSelected(user);
 
             Domain.Entities.RefreshToken newRefreshToken = await _authService.RotateRefreshToken(

@@ -12,16 +12,13 @@ public class AuthManager : IAuthService
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly ITokenHelper<Guid, int, Guid> _tokenHelper;
     private readonly TokenOptions _tokenOptions;
-    private readonly IUserOperationClaimRepository _userOperationClaimRepository;
 
     public AuthManager(
-        IUserOperationClaimRepository userOperationClaimRepository,
         IRefreshTokenRepository refreshTokenRepository,
         ITokenHelper<Guid, int, Guid> tokenHelper,
         IConfiguration configuration
     )
     {
-        _userOperationClaimRepository = userOperationClaimRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _tokenHelper = tokenHelper;
 
@@ -33,12 +30,9 @@ public class AuthManager : IAuthService
 
     public async Task<AccessToken> CreateAccessToken(User user)
     {
-        IList<OperationClaim> operationClaims = await _userOperationClaimRepository.GetOperationClaimsByUserIdAsync(user.Id);
-        AccessToken accessToken = _tokenHelper.CreateToken(
-            user,
-            operationClaims.Select(op => (NArchitecture.Core.Security.Entities.OperationClaim<int>)op).ToImmutableList()
-        );
-        return accessToken;
+        // Operation claims are derived from the user's role in 3d (docs/security.md).
+        AccessToken accessToken = _tokenHelper.CreateToken(user, []);
+        return await Task.FromResult(accessToken);
     }
 
     public async Task<RefreshToken> AddRefreshToken(RefreshToken refreshToken)
@@ -49,10 +43,7 @@ public class AuthManager : IAuthService
 
     public async Task DeleteOldRefreshTokens(Guid userId)
     {
-        List<RefreshToken> refreshTokens = await _refreshTokenRepository.GetOldRefreshTokensAsync(
-            userId,
-            _tokenOptions.RefreshTokenTTL
-        );
+        List<RefreshToken> refreshTokens = await _refreshTokenRepository.GetExpiredRefreshTokensAsync(userId);
         await _refreshTokenRepository.DeleteRangeAsync(refreshTokens);
     }
 

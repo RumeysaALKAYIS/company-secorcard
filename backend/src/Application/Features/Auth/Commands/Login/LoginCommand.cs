@@ -1,7 +1,7 @@
 using Application.Features.Auth.Rules;
 using Application.Services.AuthenticatorService;
 using Application.Services.AuthService;
-using Application.Services.UsersService;
+using Application.Services.Repositories;
 using Domain.Entities;
 using NArchitecture.Core.Application.Dtos;
 using NArchitecture.Core.Mediator;
@@ -32,16 +32,16 @@ public class LoginCommand : IRequest<LoggedResponse>
         private readonly AuthBusinessRules _authBusinessRules;
         private readonly IAuthenticatorService _authenticatorService;
         private readonly IAuthService _authService;
-        private readonly IUserService _userService;
+        private readonly IUserRepository _userRepository;
 
         public LoginCommandHandler(
-            IUserService userService,
+            IUserRepository userRepository,
             IAuthService authService,
             AuthBusinessRules authBusinessRules,
             IAuthenticatorService authenticatorService
         )
         {
-            _userService = userService;
+            _userRepository = userRepository;
             _authService = authService;
             _authBusinessRules = authBusinessRules;
             _authenticatorService = authenticatorService;
@@ -49,9 +49,9 @@ public class LoginCommand : IRequest<LoggedResponse>
 
         public async Task<LoggedResponse> Handle(LoginCommand request, CancellationToken cancellationToken)
         {
-            User? user = await _userService.GetAsync(
-                predicate: u => u.Email == request.UserForLoginDto.Email,
-                cancellationToken: cancellationToken
+            User? user = await _userRepository.GetForAuthenticationByEmailAsync(
+                User.NormalizeEmail(request.UserForLoginDto.Email),
+                cancellationToken
             );
             await _authBusinessRules.UserShouldBeExistsWhenSelected(user);
             await _authBusinessRules.UserPasswordShouldBeMatch(user!, request.UserForLoginDto.Password);

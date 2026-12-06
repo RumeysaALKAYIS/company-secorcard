@@ -4,7 +4,7 @@ import type { MeResponse } from '../api/types';
 import { useResource } from '../api/useResource';
 import { session } from '../auth/session';
 import { Logo, Sidebar } from './Sidebar';
-import { LogoutButton, LogoutError, TopBar, UserSummary } from './TopBar';
+import { LogoutButton, LogoutError, MeError, TopBar, UserSummary, type MeView } from './TopBar';
 import { PHONE_QUERY, useMediaQuery } from './useMediaQuery';
 
 interface AppShellProps {
@@ -16,7 +16,7 @@ interface AppShellProps {
 /** Signed-in layout: sidebar + top bar on desktop; a menu button and overlay at ≤ 640 px. */
 export function AppShell({ pageTitle, children }: AppShellProps) {
   const isPhone = useMediaQuery(PHONE_QUERY);
-  const { state: me } = useResource<MeResponse>('/api/me');
+  const { state: me, reload: reloadMe } = useResource<MeResponse>('/api/me');
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutFailure, setLogoutFailure] = useState<{ correlationId: string | undefined } | null>(null);
@@ -26,6 +26,13 @@ export function AppShell({ pageTitle, children }: AppShellProps) {
 
   const user = me.status === 'success' ? me.data : null;
   const title = user === null ? pageTitle : `${pageTitle} — ${user.periodLabel}`;
+  // A 401 never lands here: useResource leaves the expired session to the route guard.
+  const meView: MeView =
+    me.status === 'success'
+      ? { status: 'success', user: me.data }
+      : me.status === 'error'
+        ? { status: 'error', correlationId: me.correlationId, onRetry: reloadMe }
+        : { status: 'loading' };
 
   const logout = () => {
     setLoggingOut(true);
@@ -76,11 +83,16 @@ export function AppShell({ pageTitle, children }: AppShellProps) {
             </button>
             <Logo />
             <p className="phonebar__title">{title}</p>
+            {meView.status === 'error' && (
+              <div className="phonebar__notice">
+                <MeError tone="dark" correlationId={meView.correlationId} onRetry={meView.onRetry} />
+              </div>
+            )}
           </header>
         ) : (
           <TopBar
             title={title}
-            user={user}
+            me={meView}
             onLogout={logout}
             loggingOut={loggingOut}
             logoutButtonRef={logoutButtonRef}

@@ -42,21 +42,60 @@ export function LogoutError({ correlationId, className }: { correlationId: strin
   );
 }
 
+/** GET /api/me failed: the header says so and offers a retry (review 1, L-4). */
+export function MeError({
+  correlationId,
+  onRetry,
+  tone,
+}: {
+  correlationId: string | undefined;
+  onRetry: () => void;
+  tone: 'light' | 'dark';
+}) {
+  return (
+    <div className={`me-error me-error--${tone}`}>
+      <p role="alert" className="me-error__text">
+        Kullanıcı bilgisi yüklenemedi
+        {correlationId !== undefined && (
+          <>
+            {' '}
+            · Destek kodu: <code className="correlation-id">{correlationId}</code>
+          </>
+        )}
+      </p>
+      <button
+        type="button"
+        className={tone === 'dark' ? 'button button--ghost' : 'button button--outline'}
+        onClick={onRetry}
+      >
+        Tekrar dene
+      </button>
+    </div>
+  );
+}
+
+/** State of GET /api/me as the header shows it. */
+export type MeView =
+  | { status: 'loading' }
+  | { status: 'success'; user: MeResponse }
+  | { status: 'error'; correlationId: string | undefined; onRetry: () => void };
+
 interface TopBarProps {
   title: string;
-  user: MeResponse | null;
+  me: MeView;
   onLogout: () => void;
   loggingOut: boolean;
   logoutButtonRef: Ref<HTMLButtonElement>;
 }
 
 /** Desktop top bar: page title with period; user, role · organization, "Çıkış". */
-export function TopBar({ title, user, onLogout, loggingOut, logoutButtonRef }: TopBarProps) {
+export function TopBar({ title, me, onLogout, loggingOut, logoutButtonRef }: TopBarProps) {
   return (
     <header className="topbar">
       <p className="topbar__title">{title}</p>
       <div className="topbar__end">
-        {user !== null && <UserSummary user={user} />}
+        {me.status === 'success' && <UserSummary user={me.user} />}
+        {me.status === 'error' && <MeError tone="light" correlationId={me.correlationId} onRetry={me.onRetry} />}
         <LogoutButton ref={logoutButtonRef} onLogout={onLogout} busy={loggingOut} />
       </div>
     </header>

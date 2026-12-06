@@ -219,6 +219,25 @@ h2 {
   font-size: 12px;
   color: var(--muted);
 }
+/* GET /api/me failed: small text + "Tekrar dene" in the header. */
+.me-error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.me-error--light .me-error__text {
+  color: var(--danger);
+}
+.me-error--dark .me-error__text {
+  color: #fca5a5;
+}
+.phonebar__notice {
+  flex-basis: 100%;
+}
+.phonebar__notice .me-error {
+  justify-content: space-between;
+}
 /* Shell-level notice under the top bar (e.g. "Çıkış tamamlanamadı"). */
 .shell__notice {
   margin: 16px 24px 0;
@@ -241,6 +260,7 @@ h2 {
   background: var(--sidebar-bg);
   color: #fff;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 8px 12px;

@@ -1,9 +1,9 @@
 import { screen, within } from '@testing-library/react';
-import { http } from 'msw/http';
+import { HttpResponse, http } from 'msw/http';
 import { describe, expect, it } from 'vitest';
 import { resetSessionForTests } from '../auth/session';
 import { setViewportWidth } from '../test/matchMedia';
-import { problem, server } from '../test/msw';
+import { me, problem, server } from '../test/msw';
 import { renderApp } from '../test/renderApp';
 
 function openKarneAt(width: number) {
@@ -65,5 +65,62 @@ describe('AppShell (AC-9)', () => {
 
     expect(screen.getByRole('navigation', { name: 'Ana menü' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Menüyü aç' })).toBeNull();
+  });
+});
+
+/** /api/me fails first with a correlation id, then answers; returns the call counter. */
+function meFailsOnce(): () => number {
+  let calls = 0;
+  server.use(
+    http.get('/api/me', () => {
+      calls += 1;
+      return calls === 1
+        ? problem(500, { title: 'Beklenmeyen hata', correlationId: '0193f7c2-me-hata' })
+        : HttpResponse.json(me);
+    }),
+  );
+  return () => calls;
+}
+
+describe('AppShell — /api/me hatası (L-4)', () => {
+  for (const [layout, width] of [
+    ['masaüstü üst çubuk', 1280],
+    ['telefon başlığı', 390],
+  ] as const) {
+    it(`${layout}: "Kullanıcı bilgisi yüklenemedi" + Tekrar dene; Karne kartları yine görünür`, async () => {
+      const meCalls = meFailsOnce();
+      const { user } = openKarneAt(width);
+
+      const banner = screen.getByRole('banner');
+      const alert = await within(banner).findByRole('alert');
+      expect(alert.textContent).toBe('Kullanıcı bilgisi yüklenemedi · Destek kodu: 0193f7c2-me-hata');
+      expect(await screen.findByRole('region', { name: 'Q4 HEDEFİ → GERÇEKLEŞEN' })).toBeTruthy();
+      expect(within(banner).queryByText('Ayşe Yılmaz')).toBeNull();
+
+      await user.click(within(banner).getByRole('button', { name: 'Tekrar dene' }));
+
+      expect(await within(banner).findByText('Karne — 2026 Q4')).toBeTruthy();
+      expect(within(banner).queryByText('Kullanıcı bilgisi yüklenemedi', { exact: false })).toBeNull();
+      expect(meCalls()).toBe(2);
+      if (width === 390) {
+        await user.click(screen.getByRole('button', { name: 'Menüyü aç' }));
+        const menu = document.getElementById('mobile-menu') as HTMLElement;
+        expect(within(menu).getByText('Ayşe Yılmaz')).toBeTruthy();
+        expect(within(menu).getByText('Sahip · Demo Kurum A')).toBeTruthy();
+      } else {
+        expect(within(banner).getByText('Ayşe Yılmaz')).toBeTruthy();
+        expect(within(banner).getByText('Sahip · Demo Kurum A')).toBeTruthy();
+      }
+    });
+  }
+
+  it('/api/me 401 ve yenilenemiyor → Giriş, "Oturumunuzun süresi doldu"', async () => {
+    // Default refresh handler answers 401: the session cannot be renewed.
+    server.use(http.get('/api/me', () => problem(401)));
+    openKarneAt(1280);
+
+    expect(await screen.findByText(/Oturumunuzun süresi doldu/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Giriş yap' })).toBeTruthy();
+    expect(screen.queryByText('Kullanıcı bilgisi yüklenemedi', { exact: false })).toBeNull();
   });
 });

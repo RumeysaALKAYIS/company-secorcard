@@ -40,6 +40,53 @@ public partial class ForbiddenTests
         Assert.True(violations.Count == 0, Describe(violations));
     }
 
+    /// <summary>
+    /// Requests that deliberately carry no operation claim. Each needs a reason; adding one is a
+    /// security decision (docs/security.md "Varsayılan yasak").
+    /// </summary>
+    private static readonly IReadOnlyDictionary<Type, string> _requestsWithoutOperationClaim = new Dictionary<Type, string>
+    {
+        [typeof(global::Application.Features.Auth.Commands.Login.LoginCommand)] = "anonymous: creates the session",
+        [typeof(global::Application.Features.Auth.Commands.RefreshToken.RefreshTokenCommand)] =
+            "anonymous: renews the session from the refresh cookie",
+        [typeof(global::Application.Features.Auth.Commands.Logout.LogoutCommand)] =
+            "anonymous: ends the session of the refresh cookie",
+        [typeof(global::Application.Features.Me.Queries.GetMe.GetMeQuery)] = "any signed-in user; [Authorize] on MeController",
+    };
+
+    /// <summary>
+    /// Rule 7 (review 1 L-6): every Application request either declares operation claims
+    /// (<see cref="NArchitecture.Core.Application.Pipelines.Authorization.ISecuredRequest"/>) or is in the
+    /// named exception list above.
+    /// </summary>
+    [Fact]
+    public void EveryRequest_IsSecuredOrANamedException()
+    {
+        Type[] requests = ApplicationAssembly
+            .GetTypes()
+            .Where(t => t is { IsClass: true, IsAbstract: false })
+            .Where(t => typeof(NArchitecture.Core.Mediator.IBaseRequest).IsAssignableFrom(t))
+            .ToArray();
+        // Not vacuous: the known secured and exempt requests are found.
+        Assert.Contains(typeof(global::Application.Features.Scorecard.Queries.GetSummary.GetScorecardSummaryQuery), requests);
+        Assert.All(_requestsWithoutOperationClaim.Keys, exempt => Assert.Contains(exempt, requests));
+
+        string[] violations = requests
+            .Where(t =>
+                !typeof(NArchitecture.Core.Application.Pipelines.Authorization.ISecuredRequest).IsAssignableFrom(t)
+                && !_requestsWithoutOperationClaim.ContainsKey(t)
+            )
+            .Select(t => $"{t.FullName} is neither ISecuredRequest nor a named exception")
+            .ToArray();
+        string[] securedExceptions = _requestsWithoutOperationClaim
+            .Keys.Where(typeof(NArchitecture.Core.Application.Pipelines.Authorization.ISecuredRequest).IsAssignableFrom)
+            .Select(t => $"{t.FullName} is ISecuredRequest; remove it from the exception list")
+            .ToArray();
+
+        Assert.True(violations.Length == 0, Describe(violations));
+        Assert.True(securedExceptions.Length == 0, Describe(securedExceptions));
+    }
+
     private static bool hasAuthorizationDefinition(MemberInfo member) =>
         member.GetCustomAttributes(inherit: true).Any(a => a is IAuthorizeData or IAllowAnonymous);
 

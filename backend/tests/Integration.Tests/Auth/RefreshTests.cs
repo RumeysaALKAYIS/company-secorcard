@@ -1,5 +1,8 @@
 using System.Net;
 using Integration.Tests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Persistence.Contexts;
 
 namespace Integration.Tests.Auth;
 
@@ -111,6 +114,75 @@ public class RefreshTests : IClassFixture<ApiFactory>
         // The legitimate holder's newest token is now revoked too.
         Assert.Equal(HttpStatusCode.Unauthorized, (await _client.RefreshAsync(third.Cookie!.Value)).Response.StatusCode);
     }
+
+    /// <summary>
+    /// Review 1 M-1: rotation is atomic — parallel refreshes with the same cookie yield at most one
+    /// new session; the others are treated as reuse (401) and revoke the chain.
+    /// </summary>
+    [Fact]
+    public async Task ParallelRefreshesWithTheSameCookie_AtMostOneSucceeds()
+    {
+        TestUser user = await _factory.CreateOrganizationWithUserAsync();
+        LoginResult login = await _client.LoginAsync(user);
+
+        LoginResult[] results = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => _client.RefreshAsync(login.Cookie!.Value)));
+
+        Assert.InRange(results.Count(r => r.Response.StatusCode == HttpStatusCode.OK), 0, 1);
+        Assert.All(
+            results.Where(r => r.Response.StatusCode != HttpStatusCode.OK),
+            r => Assert.Equal(HttpStatusCode.Unauthorized, r.Response.StatusCode)
+        );
+        // A detected reuse revokes the chain: the winner's token no longer works either.
+        foreach (LoginResult winner in results.Where(r => r.Response.StatusCode == HttpStatusCode.OK))
+            Assert.Equal(HttpStatusCode.Unauthorized, (await _client.RefreshAsync(winner.Cookie!.Value)).Response.StatusCode);
+    }
+
+    /// <summary>Review 1 L-5: expired refresh tokens are removed from the database, not only soft-deleted.</summary>
+    [Fact]
+    public async Task ExpiredRefreshTokens_ArePermanentlyDeleted()
+    {
+        TestUser user = await _factory.CreateOrganizationWithUserAsync();
+        await _client.LoginAsync(user);
+        _factory.Clock.Advance(TimeSpan.FromDays(8));
+
+        await _client.LoginAsync(user); // a login deletes the user's expired tokens
+
+        using IServiceScope scope = _factory.Services.CreateScope();
+        BaseDbContext context = scope.ServiceProvider.GetRequiredService<BaseDbContext>();
+        int rows = await context
+            .RefreshTokens.IgnoreQueryFilters()
+            .CountAsync(r => r.UserId == user.Id, TestContext.Current.CancellationToken);
+        Assert.Equal(1, rows);
+    }
+
+    /// <summary>
+    /// Review 1 L-5: the database holds only a SHA-256 hash of each refresh token (also of the
+    /// successor in the chain), so a database leak yields no usable session.
+    /// </summary>
+    [Fact]
+    public async Task RefreshTokens_AreStoredOnlyAsSha256Hash()
+    {
+        TestUser user = await _factory.CreateOrganizationWithUserAsync();
+        string first = (await _client.LoginAsync(user)).Cookie!.Value;
+        string second = (await _client.RefreshAsync(first)).Cookie!.Value;
+
+        using IServiceScope scope = _factory.Services.CreateScope();
+        BaseDbContext context = scope.ServiceProvider.GetRequiredService<BaseDbContext>();
+        List<Domain.Entities.RefreshToken> rows = await context
+            .RefreshTokens.Where(r => r.UserId == user.Id)
+            .OrderBy(r => r.CreatedDate)
+            .ThenBy(r => r.Id)
+            .ToListAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, rows.Count);
+        Assert.DoesNotContain(rows, r => r.Token == first || r.Token == second);
+        Assert.DoesNotContain(rows, r => r.ReplacedByToken == second);
+        Assert.Contains(rows, r => r.Token == sha256Hex(first) && r.ReplacedByToken == sha256Hex(second));
+        Assert.Contains(rows, r => r.Token == sha256Hex(second) && r.RevokedDate is null);
+    }
+
+    private static string sha256Hex(string value) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value)));
 
     [Fact]
     public async Task ReuseRevocation_DoesNotAffectOtherSessions()

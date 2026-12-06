@@ -6,15 +6,28 @@ namespace Application.Services.AuthService;
 public interface IAuthService
 {
     public Task<AccessToken> CreateAccessToken(User user);
-    public Task<RefreshToken> CreateRefreshToken(User user, string ipAddress);
+
+    /// <summary>Creates and stores (hashed) a new refresh token; returns the plain value for the cookie.</summary>
+    public Task<IssuedRefreshToken> IssueRefreshToken(User user, string ipAddress);
+
+    /// <summary>The stored token for a plain value from a cookie (looked up by its hash).</summary>
     public Task<RefreshToken?> GetRefreshTokenByToken(string refreshToken);
-    public Task<RefreshToken> AddRefreshToken(RefreshToken refreshToken);
+
+    /// <summary>Permanently deletes the user's expired refresh tokens.</summary>
     public Task DeleteExpiredRefreshTokens(Guid userId);
 
-    /// <summary>Revokes every still-active token issued after <paramref name="refreshToken"/> in its rotation chain.</summary>
+    /// <summary>
+    /// Revokes every still-active token issued after <paramref name="refreshToken"/> in its rotation
+    /// chain, following the successors as they are stored now.
+    /// </summary>
     public Task RevokeDescendantRefreshTokens(RefreshToken refreshToken, string ipAddress, string reason);
 
-    public Task RevokeRefreshToken(RefreshToken token, string ipAddress, string? reason = null, string? replacedByToken = null);
+    public Task RevokeRefreshToken(RefreshToken token, string ipAddress, string? reason = null);
 
-    public Task<RefreshToken> RotateRefreshToken(User user, RefreshToken refreshToken, string ipAddress);
+    /// <summary>
+    /// Stores a successor for <paramref name="refreshToken"/> and revokes it atomically (review 1 M-1).
+    /// Null when another request revoked it first: the token was already used, the successor is
+    /// revoked and the caller treats the request as a reuse.
+    /// </summary>
+    public Task<IssuedRefreshToken?> RotateRefreshToken(User user, RefreshToken refreshToken, string ipAddress);
 }

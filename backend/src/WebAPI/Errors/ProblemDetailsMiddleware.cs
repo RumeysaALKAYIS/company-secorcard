@@ -114,6 +114,11 @@ public sealed class ProblemDetailsMiddleware
                 );
                 lockedProblem.Extensions["lockedUntil"] = locked.LockedUntil;
                 return lockedProblem;
+            // No usable session (wrong credentials, unusable refresh token, user or organization gone):
+            // always 401 — the client must sign in again — whatever the request's Authorization header.
+            case SessionInvalidException sessionInvalid:
+                return create(StatusCodes.Status401Unauthorized, "Oturum gerekli.", sessionInvalid.Message, "unauthenticated");
+            // From here on only the authorization pipeline: a missing operation claim is 403.
             case AuthorizationException when context.User.Identity?.IsAuthenticated == true:
                 return create(StatusCodes.Status403Forbidden, "Yetkiniz yok.", "Bu işlem için yetkiniz yok.", "forbidden");
             case AuthorizationException authorization:

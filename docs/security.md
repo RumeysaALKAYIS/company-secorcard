@@ -27,7 +27,7 @@
 
 ## AuthN / AuthZ
 - **Kimlik doğrulama:** nArchitecture Core.Security — JWT access token (15 dk) + refresh token
-  (**httpOnly, Secure, SameSite=Strict** cookie, sunucuda saklı, rotasyonlu); e-posta + parola,
+  (**httpOnly, Secure, SameSite=Strict** cookie, sunucuda yalnız SHA-256 özeti saklı, rotasyonlu ve atomik); e-posta + parola,
   Google ve Microsoft ile giriş. SSO v2.
 - **Parola saklama:** nArchitecture `HashingHelper` (tek tur HMACSHA512) **kullanılmaz**;
   `PasswordHasher<T>` (PBKDF2-HMAC-SHA512, ≥100.000 iterasyon, sabit süreli karşılaştırma) —
@@ -54,7 +54,9 @@
 Her kullanıcının `User.Role` alanında **tek** rolü vardır (`Owner`=sahip, `Sales`=satış,
 `Finance`=finans, `Viewer`=görüntüleyici). Rol, girişte access token'a nArchitecture operation
 claim'leri olarak yazılır; istekler `ISecuredRequest.Roles` ile kontrol edilir (eksik claim → 403,
-oturumsuz → 401). Eşlemenin kod karşılığı: `backend/src/Application/Services/Security/RoleOperationClaims.cs`
+oturumsuz → 401). Geçersiz oturum (yanlış kimlik bilgisi, kullanılamayan refresh token, token'daki
+kullanıcı/kurum artık yok) `SessionInvalidException` ile **her zaman 401**'dir — istekte geçerli bir
+Bearer başlığı olsa bile; 403 yalnız eksik operation claim içindir. Eşlemenin kod karşılığı: `backend/src/Application/Services/Security/RoleOperationClaims.cs`
 — matrisin parçasıdır, aynı izin listesi kuralı geçerlidir. Kullanıcı/claim düzenleyen uç nokta yoktur
 (starter'ın Users/OperationClaims/UserOperationClaims uçları kaldırıldı); `OperationClaims` /
 `UserOperationClaims` tabloları da yoktur.

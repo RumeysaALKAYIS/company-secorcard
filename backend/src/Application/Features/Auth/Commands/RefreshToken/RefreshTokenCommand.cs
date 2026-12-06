@@ -10,6 +10,7 @@ namespace Application.Features.Auth.Commands.RefreshToken;
 /// <summary>
 /// R4 / AC-4: rotates the refresh token on every use. A token that was already rotated and comes
 /// back is a reuse: every token issued after it in the chain is revoked and the request refused.
+/// Rotation is a conditional update, so of parallel requests with the same token at most one succeeds.
 /// </summary>
 public class RefreshTokenCommand : IRequest<RefreshedTokensResponse>
 {
@@ -57,12 +58,18 @@ public class RefreshTokenCommand : IRequest<RefreshedTokensResponse>
             if (user is null)
                 throw await _authBusinessRules.SessionExpired();
 
-            Domain.Entities.RefreshToken newRefreshToken = await _authService.RotateRefreshToken(
-                user,
-                refreshToken,
-                request.IpAddress
-            );
-            Domain.Entities.RefreshToken addedRefreshToken = await _authService.AddRefreshToken(newRefreshToken);
+            // Atomic rotation (review 1 M-1): only one request can revoke the presented token. A request
+            // that loses the race presented an already used token — a reuse, handled like the one above.
+            IssuedRefreshToken? addedRefreshToken = await _authService.RotateRefreshToken(user, refreshToken, request.IpAddress);
+            if (addedRefreshToken is null)
+            {
+                await _authService.RevokeDescendantRefreshTokens(
+                    refreshToken,
+                    request.IpAddress,
+                    reason: "Attempted reuse of a rotated refresh token"
+                );
+                throw await _authBusinessRules.SessionExpired();
+            }
             await _authService.DeleteExpiredRefreshTokens(user.Id);
 
             AccessToken createdAccessToken = await _authService.CreateAccessToken(user);

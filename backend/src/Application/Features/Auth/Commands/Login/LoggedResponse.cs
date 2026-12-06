@@ -1,4 +1,5 @@
-﻿using NArchitecture.Core.Application.Responses;
+﻿using Application.Services.AuthService;
+using NArchitecture.Core.Application.Responses;
 using NArchitecture.Core.Security.Enums;
 using NArchitecture.Core.Security.JWT;
 
@@ -9,7 +10,7 @@ public class LoggedResponse : IResponse
     public AccessToken? AccessToken { get; set; }
 
     /// <summary>Goes only into the httpOnly cookie, never into the response body.</summary>
-    public Domain.Entities.RefreshToken? RefreshToken { get; set; }
+    public IssuedRefreshToken? RefreshToken { get; set; }
 
     public AuthenticatorType? RequiredAuthenticatorType { get; set; }
 

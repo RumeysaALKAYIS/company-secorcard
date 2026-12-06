@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.OpenApi;
 using NArchitecture.Core.Localization.WebApi;
 using NArchitecture.Core.Mailing;
-using NArchitecture.Core.Persistence.WebApi;
 using NArchitecture.Core.Security.JWT;
 using NArchitecture.Core.Security.WebApi.Swagger.Extensions;
 using Persistence;
@@ -114,7 +113,9 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-app.UseDbMigrationApplier();
+// Creates the database if needed and applies pending migrations before anything queries it (VERIFY V-1:
+// nArchitecture's UseDbMigrationApplier skips migrating when it cannot connect, i.e. when the database does not exist yet).
+await app.Services.ApplyMigrationsAsync();
 
 // R11: demo organizations and users exist only in Development (never in other environments).
 if (app.Environment.IsDevelopment())

@@ -21,7 +21,6 @@ public class ApiFactory : WebApplicationFactory<Program>
     public const string TestSigningKey = "integration-tests-only-signing-key-0123456789-abcdefghijklmnopqrstuvwxyz";
 
     private readonly string _environment;
-    private readonly string _connectionString;
     private readonly IReadOnlyDictionary<string, string?> _settings;
     private readonly Action<IServiceCollection>? _configureServices;
 
@@ -36,18 +35,21 @@ public class ApiFactory : WebApplicationFactory<Program>
     )
     {
         _environment = environment;
-        _connectionString = connectionString ?? TestDatabase.Current.ConnectionString;
+        ConnectionString = connectionString ?? TestDatabase.Current.ConnectionString;
         _settings = settings ?? new Dictionary<string, string?>();
         _configureServices = configureServices;
     }
 
     public FakeTimeProvider Clock { get; } = new(Start);
 
+    /// <summary>The database the host uses; set before the host starts (first client or Services access).</summary>
+    protected string ConnectionString { get; set; }
+
     private Dictionary<string, string?> allSettings()
     {
         Dictionary<string, string?> settings = new()
         {
-            ["ConnectionStrings:BaseDb"] = _connectionString,
+            ["ConnectionStrings:BaseDb"] = ConnectionString,
             ["TokenOptions:SecurityKey"] = TestSigningKey,
             ["TokenOptions:Issuer"] = "secorcard",
             ["TokenOptions:Audience"] = "secorcard",
@@ -84,6 +86,16 @@ public class ApiFactory : WebApplicationFactory<Program>
         CreateClient(
             new WebApplicationFactoryClientOptions { HandleCookies = false, BaseAddress = new Uri("https://localhost") }
         );
+}
+
+/// <summary>
+/// An <see cref="ApiFactory"/> on its own freshly migrated database. For test classes whose rows other
+/// classes could disturb: every factory has its own fake clock, and the login throttle removes the
+/// attempts of every email that are outside the window by its own clock (review 1 L-5).
+/// </summary>
+public sealed class IsolatedApiFactory : ApiFactory, IAsyncLifetime
+{
+    public async ValueTask InitializeAsync() => ConnectionString = await TestDatabase.Current.CreateMigratedDatabaseAsync();
 }
 
 /// <summary>An <see cref="ApiFactory"/> with another environment, database, settings or service replacements.</summary>

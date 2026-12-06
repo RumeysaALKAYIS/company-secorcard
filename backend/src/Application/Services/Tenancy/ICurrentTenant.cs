@@ -1,4 +1,4 @@
-using NArchitecture.Core.CrossCuttingConcerns.Exception.Types;
+using Application.Services.Auth;
 
 namespace Application.Services.Tenancy;
 
@@ -21,8 +21,8 @@ public static class TenantClaimTypes
 public static class CurrentTenantExtensions
 {
     public static Guid RequireOrganizationId(this ICurrentTenant tenant) =>
-        tenant.OrganizationId ?? throw new AuthorizationException("Bu işlem için oturum açmalısınız.");
+        tenant.OrganizationId ?? throw new SessionInvalidException("Bu işlem için oturum açmalısınız.");
 
     public static Guid RequireUserId(this ICurrentTenant tenant) =>
-        tenant.UserId ?? throw new AuthorizationException("Bu işlem için oturum açmalısınız.");
+        tenant.UserId ?? throw new SessionInvalidException("Bu işlem için oturum açmalısınız.");
 }

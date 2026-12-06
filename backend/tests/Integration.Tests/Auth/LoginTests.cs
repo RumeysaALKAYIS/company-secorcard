@@ -2,16 +2,19 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Domain.Entities;
 using Integration.Tests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Persistence.Contexts;
 
 namespace Integration.Tests.Auth;
 
 [Trait("Category", "Integration")]
-public class LoginTests : IClassFixture<ApiFactory>
+public class LoginTests : IClassFixture<IsolatedApiFactory>
 {
-    private readonly ApiFactory _factory;
+    private readonly IsolatedApiFactory _factory;
     private readonly HttpClient _client;
 
-    public LoginTests(ApiFactory factory)
+    public LoginTests(IsolatedApiFactory factory)
     {
         _factory = factory;
         _client = factory.CreateApiClient();
@@ -137,6 +140,81 @@ public class LoginTests : IClassFixture<ApiFactory>
             await _client.PostLoginAsync(locked.Email, "Yanlis-Parola!");
 
         Assert.Equal(HttpStatusCode.OK, (await _client.PostLoginAsync(other.Email, other.Password)).StatusCode);
+    }
+
+    /// <summary>
+    /// R3 / AC-3 under concurrency (review 1 H-1): parallel wrong-password logins for one email are
+    /// evaluated at most five times per window; every other attempt is refused as locked.
+    /// </summary>
+    [Fact]
+    public async Task ParallelWrongPasswords_AreEvaluatedAtMostFiveTimes()
+    {
+        TestUser user = await _factory.CreateOrganizationWithUserAsync();
+
+        HttpResponseMessage[] responses = await Task.WhenAll(
+            Enumerable.Range(1, 10).Select(i => _client.PostLoginAsync(user.Email, $"Yanlis-Parola-{i}!"))
+        );
+
+        int unauthorized = responses.Count(r => r.StatusCode == HttpStatusCode.Unauthorized);
+        int locked = responses.Count(r => r.StatusCode == HttpStatusCode.TooManyRequests);
+        // Each attempt is recorded before it is counted: when all ten are recorded before any count,
+        // every one sees ten and none is evaluated (0 is a valid outcome); never more than five.
+        Assert.InRange(unauthorized, 0, 5);
+        Assert.Equal(10, unauthorized + locked);
+        foreach (HttpResponseMessage response in responses.Where(r => r.StatusCode == HttpStatusCode.TooManyRequests))
+        {
+            JsonObject problem = await response.ReadJsonAsync();
+            Assert.Equal("login_locked", problem["code"]?.GetValue<string>());
+            Assert.NotNull(response.Headers.RetryAfter);
+        }
+    }
+
+    /// <summary>Once five failures locked the email, parallel logins with the correct password are all refused until the window ends.</summary>
+    [Fact]
+    public async Task AfterLock_ParallelCorrectPasswords_AreAllRefused()
+    {
+        TestUser user = await _factory.CreateOrganizationWithUserAsync();
+        DateTimeOffset firstFailure = _factory.Clock.GetUtcNow();
+        for (int i = 1; i <= 5; i++)
+            Assert.Equal(
+                HttpStatusCode.Unauthorized,
+                (await _client.PostLoginAsync(user.Email, $"Yanlis-Parola-{i}!")).StatusCode
+            );
+
+        HttpResponseMessage[] correct = await Task.WhenAll(
+            Enumerable.Range(1, 5).Select(_ => _client.PostLoginAsync(user.Email, user.Password))
+        );
+
+        Assert.All(correct, r => Assert.Equal(HttpStatusCode.TooManyRequests, r.StatusCode));
+        Assert.All(correct, r => Assert.Null(r.ReadRefreshCookie()));
+
+        _factory.Clock.SetUtcNow(firstFailure.AddMinutes(15));
+        Assert.Equal(HttpStatusCode.OK, (await _client.PostLoginAsync(user.Email, user.Password)).StatusCode);
+    }
+
+    /// <summary>Review 1 L-5: recording an attempt also removes attempts of any email that are outside the window.</summary>
+    [Fact]
+    public async Task RecordingAnAttempt_RemovesExpiredAttemptsOfOtherEmails()
+    {
+        string stale = TestData.UniqueEmail("stale");
+        await _client.PostLoginAsync(stale, "Yanlis-Parola!");
+        Assert.Equal(1, await countAttemptsAsync(stale));
+
+        _factory.Clock.Advance(TimeSpan.FromMinutes(16));
+        await _client.PostLoginAsync(TestData.UniqueEmail("other"), "Yanlis-Parola!");
+
+        Assert.Equal(0, await countAttemptsAsync(stale));
+    }
+
+    private async Task<int> countAttemptsAsync(string email)
+    {
+        using IServiceScope scope = _factory.Services.CreateScope();
+        BaseDbContext context = scope.ServiceProvider.GetRequiredService<BaseDbContext>();
+        string normalized = User.NormalizeEmail(email);
+        return await context.LoginAttempts.CountAsync(
+            a => a.NormalizedEmail == normalized,
+            TestContext.Current.CancellationToken
+        );
     }
 
     private static JsonObject withoutCorrelationId(JsonObject problem)

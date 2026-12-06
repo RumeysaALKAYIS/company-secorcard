@@ -1,9 +1,9 @@
 using Application.Features.Scorecard.Constants;
+using Application.Services.Auth;
 using Application.Services.Repositories;
 using Application.Services.Tenancy;
 using Domain.Entities;
 using NArchitecture.Core.Application.Pipelines.Authorization;
-using NArchitecture.Core.CrossCuttingConcerns.Exception.Types;
 using NArchitecture.Core.Mediator;
 
 namespace Application.Features.Scorecard.Queries.GetSummary;
@@ -41,7 +41,7 @@ public class GetScorecardSummaryQuery : IRequest<ScorecardSummaryResponse>, ISec
                     predicate: o => o.Id == organizationId,
                     enableTracking: false,
                     cancellationToken: cancellationToken
-                ) ?? throw new AuthorizationException("Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.");
+                ) ?? throw new SessionInvalidException("Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.");
 
             return new ScorecardSummaryResponse(
                 PeriodLabel: organization.CurrentQuarterAt(_timeProvider.GetUtcNow()).Label,

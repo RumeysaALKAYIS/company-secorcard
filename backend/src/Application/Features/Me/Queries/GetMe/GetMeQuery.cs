@@ -1,7 +1,7 @@
+using Application.Services.Auth;
 using Application.Services.Repositories;
 using Application.Services.Tenancy;
 using Domain.Entities;
-using NArchitecture.Core.CrossCuttingConcerns.Exception.Types;
 using NArchitecture.Core.Mediator;
 
 namespace Application.Features.Me.Queries.GetMe;
@@ -48,7 +48,7 @@ public class GetMeQuery : IRequest<MeResponse>
                 cancellationToken: cancellationToken
             );
             if (user is null || organization is null)
-                throw new AuthorizationException("Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.");
+                throw new SessionInvalidException("Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.");
 
             return new MeResponse(
                 user.Id,

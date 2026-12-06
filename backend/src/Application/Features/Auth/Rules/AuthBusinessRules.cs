@@ -4,7 +4,6 @@ using Application.Services.Localization;
 using Application.Services.Security;
 using Domain.Entities;
 using NArchitecture.Core.Application.Rules;
-using NArchitecture.Core.CrossCuttingConcerns.Exception.Types;
 using NArchitecture.Core.Localization.Abstraction;
 
 namespace Application.Features.Auth.Rules;
@@ -35,8 +34,8 @@ public class AuthBusinessRules : BaseBusinessRules
     }
 
     /// <summary>Unknown email and wrong password end in the same exception and message (AC-2).</summary>
-    public async Task<AuthorizationException> InvalidCredentials() =>
-        new AuthorizationException(await message(AuthMessages.InvalidCredentials));
+    public async Task<SessionInvalidException> InvalidCredentials() =>
+        new SessionInvalidException(await message(AuthMessages.InvalidCredentials));
 
     /// <summary>Returns the verification result; a wrong password is reported by the caller.</summary>
     public PasswordCheckResult CheckPassword(User? user, string password)
@@ -49,8 +48,8 @@ public class AuthBusinessRules : BaseBusinessRules
         return _passwordService.Verify(user, password);
     }
 
-    public async Task<AuthorizationException> SessionExpired() =>
-        new AuthorizationException(await message(AuthMessages.SessionExpired));
+    public async Task<SessionInvalidException> SessionExpired() =>
+        new SessionInvalidException(await message(AuthMessages.SessionExpired));
 
     public bool IsRefreshTokenActive(RefreshToken refreshToken) =>
         refreshToken.RevokedDate is null && refreshToken.ExpirationDate > _timeProvider.GetUtcNow().UtcDateTime;

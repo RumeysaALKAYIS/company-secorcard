@@ -10,6 +10,13 @@ namespace Application.Services.Auth;
 /// to unregistered emails; a successful login resets the counter. Time comes from
 /// <see cref="TimeProvider"/>; attempts are stored in the database.
 /// </summary>
+/// <remarks>
+/// Concurrency (review 1 H-1): every attempt is recorded <em>before</em> its password is checked and
+/// then counted together with the attempts already in the window. The k-th recorded attempt therefore
+/// sees at least k, so at most <see cref="MaxFailures"/> attempts per window are ever evaluated, however
+/// many arrive in parallel. A refused attempt removes its own record (it was not evaluated and must not
+/// extend the lock); an evaluated attempt that fails keeps its record as the failure; a success resets.
+/// </remarks>
 public sealed class LoginThrottle
 {
     public const int MaxFailures = 5;
@@ -24,32 +31,35 @@ public sealed class LoginThrottle
         _timeProvider = timeProvider;
     }
 
-    public async Task<LoginLockState> GetStateAsync(string email, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Records a login attempt for <paramref name="email"/> and decides whether it may be evaluated.
+    /// Locked: the attempt is refused and its record removed. Unlocked: the caller checks the password
+    /// and, on success, calls <see cref="ResetAsync"/>; on failure the record stays.
+    /// </summary>
+    public async Task<LoginLockState> RegisterAttemptAsync(string email, CancellationToken cancellationToken = default)
     {
         string normalizedEmail = User.NormalizeEmail(email);
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        IReadOnlyList<DateTimeOffset> failures = await _attempts.GetFailuresSinceAsync(
+        DateTimeOffset windowStart = now - Window;
+
+        // Review 1 L-5: attempts outside the window are useless for every email; keep the table small.
+        await _attempts.DeleteAttemptsUntilAsync(windowStart, cancellationToken);
+        Guid attemptId = await _attempts.AddAttemptAsync(normalizedEmail, now, cancellationToken);
+
+        IReadOnlyList<DateTimeOffset> attempts = await _attempts.GetAttemptsSinceAsync(
             normalizedEmail,
-            now - Window,
+            windowStart,
             cancellationToken
         );
-        if (failures.Count < MaxFailures)
+        if (attempts.Count <= MaxFailures)
             return LoginLockState.Unlocked;
 
-        DateTimeOffset firstFailure = failures.Min();
-        return new LoginLockState(true, firstFailure + Window);
-    }
-
-    public async Task RecordFailureAsync(string email, CancellationToken cancellationToken = default)
-    {
-        string normalizedEmail = User.NormalizeEmail(email);
-        DateTimeOffset now = _timeProvider.GetUtcNow();
-        await _attempts.DeleteFailuresUntilAsync(normalizedEmail, now - Window, cancellationToken);
-        await _attempts.AddFailureAsync(normalizedEmail, now, cancellationToken);
+        await _attempts.DeleteAttemptAsync(attemptId, cancellationToken);
+        return new LoginLockState(true, attempts.Min() + Window);
     }
 
     public Task ResetAsync(string email, CancellationToken cancellationToken = default) =>
-        _attempts.DeleteAllFailuresAsync(User.NormalizeEmail(email), cancellationToken);
+        _attempts.DeleteAllAttemptsAsync(User.NormalizeEmail(email), cancellationToken);
 }
 
 public sealed record LoginLockState(bool IsLocked, DateTimeOffset? LockedUntil)

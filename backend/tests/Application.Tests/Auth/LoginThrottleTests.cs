@@ -23,14 +23,16 @@ public class LoginThrottleTests
     {
         for (int i = 0; i < times; i++)
         {
-            await _throttle.RecordFailureAsync(email, TestContext.Current.CancellationToken);
+            // An attempt that is evaluated and whose password is wrong: its record stays as the failure.
+            Assert.False((await _throttle.RegisterAttemptAsync(email, TestContext.Current.CancellationToken)).IsLocked);
             if (step is not null)
                 _clock.Advance(step.Value);
         }
     }
 
+    /// <summary>The verdict for the next attempt, registered the way every login registers it before the password is checked.</summary>
     private Task<LoginLockState> stateAsync(string email) =>
-        _throttle.GetStateAsync(email, TestContext.Current.CancellationToken);
+        _throttle.RegisterAttemptAsync(email, TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task FourFailures_DoNotLock()
@@ -133,42 +135,91 @@ public class LoginThrottleTests
         Assert.False((await stateAsync("ayse@demokurum-a.test")).IsLocked);
     }
 
+    /// <summary>Review 1 H-1: an attempt refused as locked is not evaluated and leaves no record, so it never extends the lock.</summary>
+    [Fact]
+    public async Task RefusedAttempts_LeaveNoRecord()
+    {
+        await failAsync("ayse@demokurum-a.test", 5);
+
+        for (int i = 0; i < 3; i++)
+            Assert.True((await stateAsync("ayse@demokurum-a.test")).IsLocked);
+
+        Assert.Equal(5, _attempts.Count("ayse@demokurum-a.test"));
+    }
+
+    /// <summary>
+    /// Review 1 H-1: the attempt is recorded before the verdict and counted with it, so the k-th
+    /// recorded attempt sees at least k — the sixth is refused while no result of the first five is
+    /// known yet (they may still be verifying their passwords).
+    /// </summary>
+    [Fact]
+    public async Task SixthRecordedAttempt_IsRefused_BeforeAnyResultIsKnown()
+    {
+        for (int i = 0; i < 5; i++)
+            Assert.False((await stateAsync("ayse@demokurum-a.test")).IsLocked);
+
+        LoginLockState sixth = await stateAsync("ayse@demokurum-a.test");
+
+        Assert.True(sixth.IsLocked);
+        Assert.Equal(_start.AddMinutes(15), sixth.LockedUntil);
+    }
+
+    /// <summary>Review 1 L-5: attempts outside the window are removed for every email, so random emails do not pile up.</summary>
+    [Fact]
+    public async Task RegisteringAnAttempt_RemovesExpiredAttemptsOfEveryEmail()
+    {
+        await failAsync("kimse-1@nowhere.test", 2);
+        await failAsync("kimse-2@nowhere.test", 1);
+        _clock.Advance(LoginThrottle.Window);
+
+        await failAsync("ayse@demokurum-a.test", 1);
+
+        Assert.Equal(0, _attempts.Count("kimse-1@nowhere.test"));
+        Assert.Equal(0, _attempts.Count("kimse-2@nowhere.test"));
+        Assert.Equal(1, _attempts.Count("ayse@demokurum-a.test"));
+    }
+
     private sealed class InMemoryLoginAttemptRepository : ILoginAttemptRepository
     {
-        private readonly List<(string Email, DateTimeOffset At)> _failures = [];
+        private readonly List<(Guid Id, string Email, DateTimeOffset At)> _attempts = [];
 
-        public Task<IReadOnlyList<DateTimeOffset>> GetFailuresSinceAsync(
-            string normalizedEmail,
-            DateTimeOffset since,
-            CancellationToken cancellationToken = default
-        ) =>
-            Task.FromResult<IReadOnlyList<DateTimeOffset>>(
-                _failures.Where(f => f.Email == normalizedEmail && f.At > since).Select(f => f.At).OrderBy(a => a).ToList()
-            );
+        public int Count(string email) => _attempts.Count(a => a.Email == Domain.Entities.User.NormalizeEmail(email));
 
-        public Task AddFailureAsync(
+        public Task<Guid> AddAttemptAsync(
             string normalizedEmail,
             DateTimeOffset attemptedAt,
             CancellationToken cancellationToken = default
         )
         {
-            _failures.Add((normalizedEmail, attemptedAt));
-            return Task.CompletedTask;
+            Guid id = Guid.CreateVersion7(attemptedAt);
+            _attempts.Add((id, normalizedEmail, attemptedAt));
+            return Task.FromResult(id);
         }
 
-        public Task DeleteFailuresUntilAsync(
+        public Task<IReadOnlyList<DateTimeOffset>> GetAttemptsSinceAsync(
             string normalizedEmail,
-            DateTimeOffset before,
+            DateTimeOffset since,
             CancellationToken cancellationToken = default
-        )
+        ) =>
+            Task.FromResult<IReadOnlyList<DateTimeOffset>>(
+                _attempts.Where(a => a.Email == normalizedEmail && a.At > since).Select(a => a.At).OrderBy(a => a).ToList()
+            );
+
+        public Task DeleteAttemptAsync(Guid id, CancellationToken cancellationToken = default)
         {
-            _failures.RemoveAll(f => f.Email == normalizedEmail && f.At <= before);
+            _attempts.RemoveAll(a => a.Id == id);
             return Task.CompletedTask;
         }
 
-        public Task DeleteAllFailuresAsync(string normalizedEmail, CancellationToken cancellationToken = default)
+        public Task DeleteAttemptsUntilAsync(DateTimeOffset before, CancellationToken cancellationToken = default)
         {
-            _failures.RemoveAll(f => f.Email == normalizedEmail);
+            _attempts.RemoveAll(a => a.At <= before);
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteAllAttemptsAsync(string normalizedEmail, CancellationToken cancellationToken = default)
+        {
+            _attempts.RemoveAll(a => a.Email == normalizedEmail);
             return Task.CompletedTask;
         }
     }

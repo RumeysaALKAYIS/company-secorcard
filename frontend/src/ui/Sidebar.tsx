@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
+import { DashboardIcon } from './icons';
 
 /** Brief §5 information architecture; only Karne exists in this slice (spec 0001, R7). */
 const upcomingItems = ['Teklif Hattı', 'İşler ve Gelir', 'Giderler', 'Hedefler'] as const;
@@ -29,7 +30,10 @@ export function Sidebar({ organizationName, footer, className, onNavigate }: Sid
         <ul className="nav-list">
           <li>
             <NavLink to="/karne" className="nav-item nav-item--active" onClick={onNavigate}>
-              Karne
+              <span className="nav-item__label">
+                <DashboardIcon />
+                Karne
+              </span>
             </NavLink>
           </li>
           {upcomingItems.map((label) => (

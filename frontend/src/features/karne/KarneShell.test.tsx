@@ -32,10 +32,11 @@ describe('Karne kabuğu (AC-1, AC-5, AC-7, AC-8)', () => {
     openKarne();
 
     expect(await screen.findByRole('region', { name: heroCards[0][0] })).toBeTruthy();
-    expect(screen.getByText('Tüm tutarlar KDV hariç · Henüz veri yok')).toBeTruthy();
+    expect(document.querySelector('.page-subtitle')?.textContent).toBe('2026 Q4 · Tüm tutarlar KDV hariç · Henüz veri yok');
     for (const [title, emptyText] of heroCards) {
       const card = screen.getByRole('region', { name: title });
-      expect(within(card).getByText('—')).toBeTruthy();
+      // Decorative (VERIFY 1, V-3): the empty text carries the meaning.
+      expect(within(card).getByText('—').getAttribute('aria-hidden')).toBe('true');
       expect(within(card).getByText(emptyText)).toBeTruthy();
     }
 

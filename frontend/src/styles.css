@@ -10,7 +10,7 @@
   --sidebar-muted: #94a3b8;
   --pill-bg: #1e293b;
   --pill-text: #cbd5e1;
-  --empty-value: #94a3b8;
+  --empty-value: #64748b;
   --danger: #b91c1c;
   --danger-bg: #fef2f2;
   --warning: #9a3412;
@@ -73,7 +73,6 @@ h2 {
 }
 .button:disabled {
   cursor: not-allowed;
-  opacity: 0.65;
 }
 .button--primary {
   background: var(--primary);
@@ -81,6 +80,16 @@ h2 {
 }
 .button--primary:hover:not(:disabled) {
   background: var(--primary-dark);
+}
+/* Busy/locked: slate, not a faded blue — white on #64748b is 4.76:1 (VERIFY 1, V-2). */
+.button--primary:disabled {
+  background: #64748b;
+}
+.button--outline:disabled {
+  color: var(--muted);
+}
+.button--ghost:disabled {
+  color: var(--sidebar-muted);
 }
 .button--outline {
   background: #fff;
@@ -94,6 +103,12 @@ h2 {
 }
 .button--block {
   width: 100%;
+}
+
+/* ---------- Icons (inline SVG from the mockup, always aria-hidden) ---------- */
+.icon {
+  flex: none;
+  display: block;
 }
 
 /* ---------- Logo ---------- */
@@ -161,6 +176,11 @@ h2 {
 }
 .nav-item--active {
   color: #fff;
+}
+.nav-item__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 .nav-item--active[aria-current='page'] {
   background: var(--primary);
@@ -265,41 +285,27 @@ h2 {
   gap: 12px;
   padding: 8px 12px;
 }
-.phonebar__title {
-  margin-left: auto;
-  font-size: 13px;
-  color: #e2e8f0;
+.phonebar .logo {
+  flex: 1;
+  text-align: center;
+}
+.avatar--small {
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
+  margin-right: 6px;
 }
 .menu-button {
   width: var(--touch);
   height: var(--touch);
   background: transparent;
-  border: 1px solid #334155;
+  border: 1px solid transparent;
+  color: #fff;
   border-radius: 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-}
-.menu-button__icon,
-.menu-button__icon::before,
-.menu-button__icon::after {
-  display: block;
-  width: 18px;
-  height: 2px;
-  background: #fff;
-  position: relative;
-}
-.menu-button__icon::before,
-.menu-button__icon::after {
-  content: '';
-  position: absolute;
-}
-.menu-button__icon::before {
-  top: -6px;
-}
-.menu-button__icon::after {
-  top: 6px;
 }
 .mobile-menu {
   position: fixed;
@@ -318,17 +324,22 @@ h2 {
   width: 100%;
   flex: 1;
 }
+/* Mockup: user on the left, dark-outlined "Çıkış" on the right; the avatar is in the phone bar. */
 .mobile-menu__account {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  padding: 12px 0;
+  padding: 16px 0 12px;
   border-top: 1px solid #1e293b;
   margin-bottom: 8px;
 }
-.mobile-menu__account .user {
-  flex-direction: row-reverse;
-  justify-content: flex-end;
+.mobile-menu__account .avatar {
+  display: none;
+}
+.mobile-menu__account .message {
+  flex-basis: 100%;
 }
 .mobile-menu__account .user__text {
   text-align: left;
@@ -372,9 +383,45 @@ h2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.page-subtitle__period {
+  display: none;
+}
 @media (max-width: 640px) {
   .card-grid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .page-subtitle__period {
+    display: inline;
+  }
+  /* Mockup "Karne — telefon": title and empty text on the left, the value on the right. */
+  .card:not(.card--skeleton, .card--error) {
+    min-height: 0;
+    padding: 14px 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'title value'
+      'empty value';
+    align-items: center;
+    gap: 4px 12px;
+  }
+  .card:not(.card--skeleton, .card--error) .card__title {
+    grid-area: title;
+  }
+  .card:not(.card--skeleton, .card--error) .card__value {
+    grid-area: value;
+    font-size: 22px;
+  }
+  .card:not(.card--skeleton, .card--error) .card__empty {
+    grid-area: empty;
+  }
+  .chart-empty {
+    min-height: 0;
+    padding: 20px 16px;
+  }
+  .chart-empty__icon {
+    display: none;
   }
 }
 .card,
@@ -462,13 +509,22 @@ h2 {
 .card--error {
   border-color: #fca5a5;
   min-height: 0;
+  align-items: center;
+  text-align: center;
+  padding: 32px 24px;
 }
 .error-title {
   font-size: 16px;
   color: var(--danger);
 }
 .card--error .button {
-  align-self: flex-start;
+  margin-top: 8px;
+}
+.card--error .icon {
+  color: var(--danger);
+}
+.chart-empty__icon {
+  color: var(--empty-value);
 }
 .correlation-id {
   font-family: ui-monospace, Consolas, monospace;
@@ -532,10 +588,16 @@ h2 {
   font: inherit;
 }
 .message {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   padding: 12px;
   border-radius: 8px;
   font-size: 14px;
   border: 1px solid;
+}
+.message .icon {
+  margin-top: 3px;
 }
 .message--error {
   color: var(--danger);

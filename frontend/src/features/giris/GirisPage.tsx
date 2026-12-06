@@ -2,6 +2,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { session, type LoginResult } from '../../auth/session';
 import { useSession } from '../../auth/useSession';
+import { AlertIcon, LockIcon } from '../../ui/icons';
 import { Logo } from '../../ui/Sidebar';
 
 type FormState = 'idle' | 'submitting' | LoginResult['kind'];
@@ -11,20 +12,25 @@ function Message({ state, correlationId }: { state: FormState; correlationId: st
     case 'invalid':
       return (
         <p role="alert" className="message message--error">
-          E-posta veya parola hatalı.
+          <AlertIcon />
+          <span>E-posta veya parola hatalı.</span>
         </p>
       );
     case 'locked':
       return (
         <p role="alert" className="message message--warning">
-          Çok fazla başarısız deneme. Lütfen 15 dakika sonra tekrar deneyin.
+          <LockIcon />
+          <span>Çok fazla başarısız deneme. Lütfen 15 dakika sonra tekrar deneyin.</span>
         </p>
       );
     case 'failed':
       return (
         <p role="alert" className="message message--error">
-          Giriş şu anda yapılamıyor. Lütfen biraz sonra tekrar deneyin.
-          {correlationId !== undefined && <> Destek kodu: {correlationId}</>}
+          <AlertIcon />
+          <span>
+            Giriş şu anda yapılamıyor. Lütfen biraz sonra tekrar deneyin.
+            {correlationId !== undefined && <> Destek kodu: {correlationId}</>}
+          </span>
         </p>
       );
     default:

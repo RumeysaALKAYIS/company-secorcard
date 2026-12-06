@@ -1,5 +1,6 @@
 import type { Ref } from 'react';
 import type { MeResponse } from '../api/types';
+import { AlertIcon } from './icons';
 import { initials } from './userLabels';
 
 export function UserSummary({ user }: { user: MeResponse }) {
@@ -21,12 +22,17 @@ export function UserSummary({ user }: { user: MeResponse }) {
 interface LogoutButtonProps {
   onLogout: () => void;
   busy: boolean;
+  /** "dark" on the phone menu (mockup: dark-outlined button). */
+  tone?: 'light' | 'dark';
   ref?: Ref<HTMLButtonElement>;
 }
 
-export function LogoutButton({ onLogout, busy, ref }: LogoutButtonProps) {
+export function LogoutButton({ onLogout, busy, ref, tone = 'light' }: LogoutButtonProps) {
   return (
-    <button ref={ref} type="button" className="button button--outline" onClick={onLogout} disabled={busy}>
+    <button
+      ref={ref}
+      type="button"
+      className={tone === 'dark' ? 'button button--ghost' : 'button button--outline'} onClick={onLogout} disabled={busy}>
       Çıkış
     </button>
   );
@@ -36,8 +42,11 @@ export function LogoutButton({ onLogout, busy, ref }: LogoutButtonProps) {
 export function LogoutError({ correlationId, className }: { correlationId: string | undefined; className?: string }) {
   return (
     <p role="alert" className={`message message--error${className === undefined ? '' : ` ${className}`}`}>
-      Çıkış tamamlanamadı. Lütfen tekrar deneyin.
-      {correlationId !== undefined && <> Destek kodu: {correlationId}</>}
+      <AlertIcon />
+      <span>
+        Çıkış tamamlanamadı. Lütfen tekrar deneyin.
+        {correlationId !== undefined && <> Destek kodu: {correlationId}</>}
+      </span>
     </p>
   );
 }

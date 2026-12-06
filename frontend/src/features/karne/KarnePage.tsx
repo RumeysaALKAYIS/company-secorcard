@@ -1,6 +1,7 @@
 import type { ScorecardSummary } from '../../api/types';
 import { useResource } from '../../api/useResource';
 import { AppShell } from '../../ui/AppShell';
+import { AlertIcon, ChartIcon } from '../../ui/icons';
 
 /** "2026 Q4" → "Q4"; the first hero card follows the current period's quarter. */
 function quarterOf(periodLabel: string): string {
@@ -59,6 +60,7 @@ function KarneError({ correlationId, onRetry }: { correlationId: string | undefi
     <>
       <PageHeading />
       <div role="alert" className="card card--error">
+        <AlertIcon size={32} strokeWidth={1.8} />
         <h2 className="error-title">Karne yüklenemedi</h2>
         <p>
           Beklenmeyen bir hata oluştu. Sorun sürerse bu kodu destekle paylaşın:{' '}
@@ -76,14 +78,21 @@ function KarneSummary({ summary }: { summary: ScorecardSummary }) {
   return (
     <>
       <PageHeading />
-      <p className="page-subtitle">Tüm tutarlar KDV hariç · Henüz veri yok</p>
+      <p className="page-subtitle">
+        {/* The phone bar has no page title (mockup "Karne — telefon"): the period moves here. */}
+        <span className="page-subtitle__period">{summary.periodLabel} · </span>
+        Tüm tutarlar KDV hariç · Henüz veri yok
+      </p>
       <div className="card-grid">
         {heroCards(summary).map((card) => (
           <section key={card.id} className="card" aria-labelledby={`card-${card.id}`}>
             <h2 id={`card-${card.id}`} className="card__title">
               {card.title}
             </h2>
-            <p className="card__value card__value--empty">—</p>
+            {/* Decorative: the empty text below says there is no value (VERIFY 1, V-3). */}
+            <p className="card__value card__value--empty" aria-hidden="true">
+              —
+            </p>
             <p className="card__empty">{card.emptyText}</p>
           </section>
         ))}
@@ -93,6 +102,7 @@ function KarneSummary({ summary }: { summary: ScorecardSummary }) {
           AYLIK HEDEF VS GERÇEKLEŞME — SON 6 AY
         </h2>
         <div className="chart-empty">
+          <ChartIcon size={32} className="chart-empty__icon" />
           <p className="chart-empty__title">Karne henüz boş</p>
           <p className="chart-empty__text">
             Hedefler girildikçe ve tahsilatlar işlendikçe grafik burada oluşur. Gerçekleşme elle girilmez;

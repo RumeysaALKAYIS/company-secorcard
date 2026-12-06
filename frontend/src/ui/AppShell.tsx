@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router';
 import type { MeResponse } from '../api/types';
 import { useResource } from '../api/useResource';
 import { session } from '../auth/session';
+import { MenuIcon } from './icons';
 import { Logo, Sidebar } from './Sidebar';
 import { LogoutButton, LogoutError, MeError, TopBar, UserSummary, type MeView } from './TopBar';
 import { PHONE_QUERY, useMediaQuery } from './useMediaQuery';
+import { initials } from './userLabels';
 
 interface AppShellProps {
   /** Page name; the period from /api/me is appended ("Karne — 2026 Q4"). */
@@ -79,10 +81,16 @@ export function AppShell({ pageTitle, children }: AppShellProps) {
                 setMenuOpen((open) => !open);
               }}
             >
-              <span className="menu-button__icon" aria-hidden="true" />
+              <MenuIcon size={22} />
             </button>
             <Logo />
-            <p className="phonebar__title">{title}</p>
+            {/* Mockup: no visible page title on the phone (the period is in the page subtitle); kept for screen readers. */}
+            <p className="visually-hidden">{title}</p>
+            {user !== null && (
+              <span className="avatar avatar--small" aria-hidden="true">
+                {initials(user.fullName)}
+              </span>
+            )}
             {meView.status === 'error' && (
               <div className="phonebar__notice">
                 <MeError tone="dark" correlationId={meView.correlationId} onRetry={meView.onRetry} />
@@ -113,7 +121,7 @@ export function AppShell({ pageTitle, children }: AppShellProps) {
               footer={
                 <div className="mobile-menu__account">
                   {user !== null && <UserSummary user={user} />}
-                  <LogoutButton ref={logoutButtonRef} onLogout={logout} busy={loggingOut} />
+                  <LogoutButton ref={logoutButtonRef} onLogout={logout} busy={loggingOut} tone="dark" />
                   {logoutFailure !== null && <LogoutError correlationId={logoutFailure.correlationId} />}
                 </div>
               }

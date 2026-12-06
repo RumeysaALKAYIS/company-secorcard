@@ -14,7 +14,7 @@
 
 ## Language & framework versions
 - Backend: **.NET 10 (LTS)**, C# 14, ASP.NET Core 10, **EF Core 10** + Npgsql 10.
-  SDK sürümü `backend/global.json` ile sabitlenir.
+  SDK sürümü ve test çalıştırıcısı (Microsoft.Testing.Platform) kökteki `global.json` ile sabitlenir.
 - nArchitecture: **`NArchitecture.Core.*` 2.0.0** (NuGet, sabit sürüm) · **nArchGen 2.2** (dotnet tool).
   nArchitecture 2.0: `NArchitecture.Core.Mediator` (MediatR yok), Mapperly (AutoMapper yok).
 - Veritabanı: **PostgreSQL 18**.

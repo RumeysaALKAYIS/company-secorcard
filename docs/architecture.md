@@ -65,6 +65,33 @@ iskeletleri `nArchGen generate crud` ile üretilebilir — üretilen kod da bu d
 8. `DateTime.Now` / `DateTime.UtcNow` / `DateTimeOffset.Now` kullanılmaz; zaman `TimeProvider`'dan.
 9. `frontend` veritabanına veya backend iç tiplerine erişmez; yalnızca üretilmiş API istemcisi.
 
+Kural 1 notu (spec 0001): `User`, `RefreshToken`, `OtpAuthenticator`, `EmailAuthenticator`
+nArchitecture'ın `NArchitecture.Core.Security.Entities` temel tiplerinden türer; bu ad alanı (ve
+`NArchitecture.Core.Security.Enums`) da izinlidir. Başka hiçbir framework/katman bağımlılığı yoktur.
+
+### Kiracı filtresi atlama (kural 5–6)
+
+- Filtre: `BaseDbContext`, `ITenantEntity` uygulayan her varlığa `QueryFilters.Tenant` adlı filtreyi
+  (`OrganizationId == ICurrentTenant.OrganizationId`) yansıma ile ekler. Kiracı yoksa sorgu boş
+  döner (`WHERE FALSE`). `SaveChanges` ayrıca başka kuruma yazmayı ve kurum değiştirmeyi reddeder.
+- İşaret: `[TenantFilterBypass("<gerekçe>")]` — `Persistence.Tenancy.TenantFilterBypassAttribute`
+  (yalnızca sınıflar; gerekçe zorunlu). Atlama `IgnoreQueryFilters([QueryFilters.Tenant])` ile
+  yalnızca kiracı filtresini kaldırır; soft-delete filtresi kalır.
+- Bugünkü kullanıcılar: `Persistence.Repositories.UserRepository` (girişte e-postayla / refresh'te
+  kimlikle kullanıcı arama — henüz oturum, dolayısıyla kiracı yok) ve
+  `Persistence.Seed.DevelopmentSeeder` (yalnızca Development; demo kurumlarını kurar).
+
+### Starter'dan çıkarılanlar (spec 0001)
+
+- `Users`, `OperationClaims`, `UserOperationClaims` controller'ları, feature'ları, servisleri ve
+  tabloları: operation claim'ler artık tek `User.Role`'dan kodda türetilir
+  (`RoleOperationClaims`, `docs/security.md`).
+- `HashingHelper` ile parola özeti → `IPasswordService` (`PasswordHasher<User>`, ADR-0001).
+- nArchitecture `JwtHelper` → `Infrastructure.Security.JwtTokenHelper` (`TimeProvider`, `org` claim).
+- nArchitecture istisna middleware'i (istisna mesajını sızdırıyordu) → `WebAPI.Errors.ProblemDetailsMiddleware`.
+- `LoggingBehavior` + Serilog dosya logger'ı (repo içine `/logs` yazıyordu); `AllowAnyOrigin` CORS;
+  `RevokeToken` komutu (yerine `logout`).
+
 ## Deliberately out of scope
 
 - Mikroservis, mesaj kuyruğu, olay kaynağı (event sourcing) — EventLog bir denetim kaydıdır,

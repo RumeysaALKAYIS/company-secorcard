@@ -1,6 +1,7 @@
-﻿using Domain.Entities;
+using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Persistence.Contexts;
 
 namespace Persistence.EntityConfigurations;
 
@@ -10,7 +11,7 @@ public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
     {
         builder.ToTable("RefreshTokens").HasKey(rt => rt.Id);
 
-        builder.Property(rt => rt.Id).HasColumnName("Id").IsRequired();
+        builder.Property(rt => rt.Id).HasColumnName("Id").ValueGeneratedNever().IsRequired();
         builder.Property(rt => rt.UserId).HasColumnName("UserId").IsRequired();
         builder.Property(rt => rt.Token).HasColumnName("Token").IsRequired();
         builder.Property(rt => rt.ExpirationDate).HasColumnName("ExpiresDate").IsRequired();
@@ -23,7 +24,9 @@ public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
         builder.Property(rt => rt.UpdatedDate).HasColumnName("UpdatedDate");
         builder.Property(rt => rt.DeletedDate).HasColumnName("DeletedDate");
 
-        builder.HasQueryFilter(rt => !rt.DeletedDate.HasValue);
+        builder.HasQueryFilter(QueryFilters.SoftDelete, rt => !rt.DeletedDate.HasValue);
+
+        builder.HasIndex(rt => rt.Token).IsUnique();
 
         builder.HasOne(rt => rt.User);
 

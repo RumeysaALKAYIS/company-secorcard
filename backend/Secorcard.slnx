@@ -7,6 +7,9 @@
     <Project Path="src/WebAPI/WebAPI.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/Secorcard.Application.Tests/Secorcard.Application.Tests.csproj" />
+    <Project Path="tests/Application.Tests/Application.Tests.csproj" />
+    <Project Path="tests/Architecture.Tests/Architecture.Tests.csproj" />
+    <Project Path="tests/Domain.Tests/Domain.Tests.csproj" />
+    <Project Path="tests/Integration.Tests/Integration.Tests.csproj" />
   </Folder>
 </Solution>

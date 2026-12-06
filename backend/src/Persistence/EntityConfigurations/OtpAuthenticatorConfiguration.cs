@@ -1,6 +1,7 @@
-﻿using Domain.Entities;
+using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Persistence.Contexts;
 
 namespace Persistence.EntityConfigurations;
 
@@ -10,7 +11,7 @@ public class OtpAuthenticatorConfiguration : IEntityTypeConfiguration<OtpAuthent
     {
         builder.ToTable("OtpAuthenticators").HasKey(oa => oa.Id);
 
-        builder.Property(oa => oa.Id).HasColumnName("Id").IsRequired();
+        builder.Property(oa => oa.Id).HasColumnName("Id").ValueGeneratedNever().IsRequired();
         builder.Property(oa => oa.UserId).HasColumnName("UserId").IsRequired();
         builder.Property(oa => oa.SecretKey).HasColumnName("SecretKey").IsRequired();
         builder.Property(oa => oa.IsVerified).HasColumnName("IsVerified").IsRequired();
@@ -18,7 +19,7 @@ public class OtpAuthenticatorConfiguration : IEntityTypeConfiguration<OtpAuthent
         builder.Property(oa => oa.UpdatedDate).HasColumnName("UpdatedDate");
         builder.Property(oa => oa.DeletedDate).HasColumnName("DeletedDate");
 
-        builder.HasQueryFilter(oa => !oa.DeletedDate.HasValue);
+        builder.HasQueryFilter(QueryFilters.SoftDelete, oa => !oa.DeletedDate.HasValue);
 
         builder.HasOne(oa => oa.User);
 

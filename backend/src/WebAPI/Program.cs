@@ -1,66 +1,76 @@
 using Application;
 using Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
-using NArchitecture.Core.CrossCuttingConcerns.Exception.WebApi.Extensions;
-using NArchitecture.Core.CrossCuttingConcerns.Logging.Configurations;
 using NArchitecture.Core.Localization.WebApi;
 using NArchitecture.Core.Mailing;
 using NArchitecture.Core.Persistence.WebApi;
-using NArchitecture.Core.Security.Encryption;
 using NArchitecture.Core.Security.JWT;
 using NArchitecture.Core.Security.WebApi.Swagger.Extensions;
 using Persistence;
+using Persistence.Seed;
 using Swashbuckle.AspNetCore.SwaggerUI;
 using WebAPI;
+using WebAPI.Errors;
+using WebAPI.Security;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
+// Development convenience: the local database from the SECORCARD_DEV_PG environment variable when no
+// connection string is configured (user-secrets or ConnectionStrings__BaseDb win). See backend/README.md.
+if (
+    builder.Environment.IsDevelopment()
+    && string.IsNullOrEmpty(builder.Configuration.GetConnectionString(PersistenceServiceRegistration.ConnectionStringName))
+    && builder.Configuration["SECORCARD_DEV_PG"] is { Length: > 0 } developmentConnectionString
+)
+    builder.Configuration[$"ConnectionStrings:{PersistenceServiceRegistration.ConnectionStringName}"] =
+        developmentConnectionString;
+
 builder.Services.AddControllers();
 builder.Services.AddApplicationServices(
-    mailSettings: builder.Configuration.GetSection("MailSettings").Get<MailSettings>()
-        ?? throw new InvalidOperationException("MailSettings section cannot found in configuration."),
-    fileLogConfiguration: builder
-        .Configuration.GetSection("SeriLogConfigurations:FileLogConfiguration")
-        .Get<FileLogConfiguration>()
-        ?? throw new InvalidOperationException("FileLogConfiguration section cannot found in configuration."),
-    tokenOptions: builder.Configuration.GetSection("TokenOptions").Get<TokenOptions>()
-        ?? throw new InvalidOperationException("TokenOptions section cannot found in configuration.")
+    mailSettings: builder.Configuration.GetSection("MailSettings").Get<MailSettings>() ?? new MailSettings(),
+    tokenOptions: builder.Configuration.GetSection("TokenOptions").Get<TokenOptions>() ?? new TokenOptions()
 );
-builder.Services.AddPersistenceServices(builder.Configuration);
+builder.Services.AddPersistenceServices();
 builder.Services.AddInfrastructureServices();
-builder.Services.AddHttpContextAccessor();
 
-const string tokenOptionsConfigurationSection = "TokenOptions";
-TokenOptions tokenOptions =
-    builder.Configuration.GetSection(tokenOptionsConfigurationSection).Get<TokenOptions>()
-    ?? throw new InvalidOperationException($"\"{tokenOptionsConfigurationSection}\" section cannot found in configuration.");
-builder
-    .Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.ConfigureOptions<JwtBearerOptionsSetup>();
+builder.Services.AddAuthorization();
+
+// ProblemDetails (with correlation id) also for framework-produced errors: model binding 400,
+// and empty 401/403/404 from authentication and routing (UseStatusCodePages below).
+builder.Services.AddProblemDetails(options =>
+    options.CustomizeProblemDetails = context =>
     {
-        options.TokenValidationParameters = new TokenValidationParameters
+        context.ProblemDetails.Extensions[ProblemDetailsMiddleware.CorrelationIdExtension] = context.HttpContext.TraceIdentifier;
+        context.ProblemDetails.Title = context.ProblemDetails.Status switch
         {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidIssuer = tokenOptions.Issuer,
-            ValidAudience = tokenOptions.Audience,
-            ValidateIssuerSigningKey = true,
-            IssuerSigningKey = SecurityKeyHelper.CreateSecurityKey(tokenOptions.SecurityKey),
+            StatusCodes.Status400BadRequest => "Gönderilen bilgiler geçersiz.",
+            StatusCodes.Status401Unauthorized => "Oturum gerekli.",
+            StatusCodes.Status403Forbidden => "Yetkiniz yok.",
+            StatusCodes.Status404NotFound => "Bulunamadı.",
+            _ => context.ProblemDetails.Title,
         };
-    });
+    }
+);
 
 builder.Services.AddDistributedMemoryCache();
 
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddCors(opt =>
-    opt.AddDefaultPolicy(p =>
+// CORS: only the configured origins, with credentials (the refresh cookie). No origin configured
+// means no cross-origin access at all (the SPA is served same-origin / through the dev proxy).
+const string webApiConfigurationSection = "WebAPIConfiguration";
+WebApiConfiguration webApiConfiguration =
+    builder.Configuration.GetSection(webApiConfigurationSection).Get<WebApiConfiguration>() ?? new WebApiConfiguration();
+builder.Services.AddCors(options =>
+    options.AddDefaultPolicy(policy =>
     {
-        p.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader();
+        if (webApiConfiguration.AllowedOrigins.Length > 0)
+            policy.WithOrigins(webApiConfiguration.AllowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials();
     })
 );
+
+builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(opt =>
 {
     opt.AddSecurityDefinition(
@@ -72,9 +82,7 @@ builder.Services.AddSwaggerGen(opt =>
             Scheme = "Bearer",
             BearerFormat = "JWT",
             In = ParameterLocation.Header,
-            Description =
-                "JWT Authorization header using the Bearer scheme. Example: \"Authorization: Bearer YOUR_TOKEN\". \r\n\r\n"
-                + "`Enter your token in the text input below.`",
+            Description = "JWT Authorization header using the Bearer scheme.",
         }
     );
     opt.OperationFilter<BearerSecurityRequirementOperationFilter>();
@@ -82,7 +90,10 @@ builder.Services.AddSwaggerGen(opt =>
 
 WebApplication app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// Every environment: errors never leak internals (the starter enabled this only in Production).
+app.UseMiddleware<ProblemDetailsMiddleware>();
+app.UseStatusCodePages();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -92,22 +103,24 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-if (app.Environment.IsProduction())
-    app.ConfigureCustomExceptionMiddleware();
-
 app.UseDbMigrationApplier();
 
+// R11: demo organizations and users exist only in Development (never in other environments).
+if (app.Environment.IsDevelopment())
+{
+    using IServiceScope scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<DevelopmentSeeder>().SeedAsync();
+}
+
+app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapControllers();
-
-const string webApiConfigurationSection = "WebAPIConfiguration";
-WebApiConfiguration webApiConfiguration =
-    app.Configuration.GetSection(webApiConfigurationSection).Get<WebApiConfiguration>()
-    ?? throw new InvalidOperationException($"\"{webApiConfigurationSection}\" section cannot found in configuration.");
-app.UseCors(opt => opt.WithOrigins(webApiConfiguration.AllowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials());
-
 app.UseResponseLocalization();
 
-app.Run();
+app.MapControllers();
+
+await app.RunAsync();
+
+/// <summary>Entry point; public for WebApplicationFactory in Integration.Tests.</summary>
+public partial class Program;

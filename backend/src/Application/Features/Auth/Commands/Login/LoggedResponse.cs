@@ -7,17 +7,24 @@ namespace Application.Features.Auth.Commands.Login;
 public class LoggedResponse : IResponse
 {
     public AccessToken? AccessToken { get; set; }
+
+    /// <summary>Goes only into the httpOnly cookie, never into the response body.</summary>
     public Domain.Entities.RefreshToken? RefreshToken { get; set; }
+
     public AuthenticatorType? RequiredAuthenticatorType { get; set; }
 
-    public LoggedHttpResponse ToHttpResponse()
-    {
-        return new() { AccessToken = AccessToken, RequiredAuthenticatorType = RequiredAuthenticatorType };
-    }
+    public LoggedHttpResponse ToHttpResponse() =>
+        new()
+        {
+            AccessToken = AccessToken?.Token,
+            ExpiresAt = AccessToken is null ? null : new DateTimeOffset(AccessToken.ExpirationDate, TimeSpan.Zero),
+            RequiredAuthenticatorType = RequiredAuthenticatorType,
+        };
 
     public class LoggedHttpResponse
     {
-        public AccessToken? AccessToken { get; set; }
+        public string? AccessToken { get; set; }
+        public DateTimeOffset? ExpiresAt { get; set; }
         public AuthenticatorType? RequiredAuthenticatorType { get; set; }
     }
 }

@@ -1,0 +1,128 @@
+using System.Net;
+using Integration.Tests.Infrastructure;
+
+namespace Integration.Tests.Auth;
+
+/// <summary>AC-4 / AC-5: access token 15 minutes, refresh token 7 days in an httpOnly cookie, rotated on use, reuse detected.</summary>
+[Trait("Category", "Integration")]
+public class RefreshTests : IClassFixture<ApiFactory>
+{
+    private readonly ApiFactory _factory;
+    private readonly HttpClient _client;
+
+    public RefreshTests(ApiFactory factory)
+    {
+        _factory = factory;
+        _client = factory.CreateApiClient();
+    }
+
+    [Fact]
+    public async Task RefreshCookie_IsHttpOnlySecureStrictAndScopedToAuth()
+    {
+        TestUser user = await _factory.CreateOrganizationWithUserAsync();
+
+        LoginResult login = await _client.LoginAsync(user);
+
+        RefreshCookie cookie = Assert.IsType<RefreshCookie>(login.Cookie);
+        Assert.True(cookie.HasAttribute("httponly"), cookie.Raw);
+        Assert.True(cookie.HasAttribute("secure"), cookie.Raw);
+        Assert.Equal("strict", cookie.Attribute("samesite"), ignoreCase: true);
+        Assert.Equal("/api/auth", cookie.Attribute("path"));
+        Assert.Equal(
+            _factory.Clock.GetUtcNow().AddDays(7),
+            DateTimeOffset.Parse(cookie.Attribute("expires")!, System.Globalization.CultureInfo.InvariantCulture),
+            TimeSpan.FromSeconds(1)
+        );
+    }
+
+    [Fact]
+    public async Task AccessToken_LivesFifteenMinutes()
+    {
+        TestUser user = await _factory.CreateOrganizationWithUserAsync();
+        DateTimeOffset issuedAt = _factory.Clock.GetUtcNow();
+        LoginResult login = await _client.LoginAsync(user);
+
+        _factory.Clock.SetUtcNow(issuedAt.AddMinutes(15).AddSeconds(-1));
+        Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync("/api/me", login.AccessToken)).StatusCode);
+
+        _factory.Clock.SetUtcNow(issuedAt.AddMinutes(15).AddSeconds(1));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync("/api/me", login.AccessToken)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Refresh_RotatesTheCookie_AndIssuesAWorkingAccessToken()
+    {
+        TestUser user = await _factory.CreateOrganizationWithUserAsync();
+        LoginResult login = await _client.LoginAsync(user);
+        _factory.Clock.Advance(TimeSpan.FromMinutes(20)); // the first access token has expired
+
+        LoginResult refreshed = await _client.RefreshAsync(login.Cookie!.Value);
+
+        Assert.Equal(HttpStatusCode.OK, refreshed.Response.StatusCode);
+        Assert.NotNull(refreshed.Cookie);
+        Assert.NotEqual(login.Cookie.Value, refreshed.Cookie.Value);
+        Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync("/api/me", refreshed.AccessToken)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Refresh_WithoutCookie_Returns401()
+    {
+        LoginResult refreshed = await _client.RefreshAsync(refreshToken: null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, refreshed.Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Refresh_WithUnknownToken_Returns401()
+    {
+        LoginResult refreshed = await _client.RefreshAsync("bu-bir-token-degil");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, refreshed.Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RefreshToken_ExpiresAfterSevenDays()
+    {
+        TestUser user = await _factory.CreateOrganizationWithUserAsync();
+        DateTimeOffset issuedAt = _factory.Clock.GetUtcNow();
+        LoginResult login = await _client.LoginAsync(user);
+
+        _factory.Clock.SetUtcNow(issuedAt.AddDays(7).AddMinutes(1));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.RefreshAsync(login.Cookie!.Value)).Response.StatusCode);
+    }
+
+    /// <summary>Reuse of a rotated token means it leaked: the whole chain after it is revoked.</summary>
+    [Fact]
+    public async Task ReusingARotatedToken_RevokesItsDescendants()
+    {
+        TestUser user = await _factory.CreateOrganizationWithUserAsync();
+        LoginResult login = await _client.LoginAsync(user);
+        string first = login.Cookie!.Value;
+
+        LoginResult second = await _client.RefreshAsync(first);
+        Assert.Equal(HttpStatusCode.OK, second.Response.StatusCode);
+        LoginResult third = await _client.RefreshAsync(second.Cookie!.Value);
+        Assert.Equal(HttpStatusCode.OK, third.Response.StatusCode);
+
+        // An attacker replays the first (already rotated) token.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.RefreshAsync(first)).Response.StatusCode);
+
+        // The legitimate holder's newest token is now revoked too.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.RefreshAsync(third.Cookie!.Value)).Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ReuseRevocation_DoesNotAffectOtherSessions()
+    {
+        TestUser user = await _factory.CreateOrganizationWithUserAsync();
+        LoginResult deviceA = await _client.LoginAsync(user);
+        LoginResult deviceB = await _client.LoginAsync(user);
+
+        LoginResult rotated = await _client.RefreshAsync(deviceA.Cookie!.Value);
+        Assert.Equal(HttpStatusCode.OK, rotated.Response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.RefreshAsync(deviceA.Cookie.Value)).Response.StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await _client.RefreshAsync(deviceB.Cookie!.Value)).Response.StatusCode);
+    }
+}

@@ -12,6 +12,13 @@ public static class PersistenceServiceRegistration
 {
     public const string ConnectionStringName = "BaseDb";
 
+    /// <summary>
+    /// Review 2 N-4: whether the host migrates (and creates) the database at startup. True only in
+    /// Development (appsettings.Development.json); elsewhere migrations are a separate deployment step
+    /// (docs/architecture.md) and the runtime database user needs no DDL rights.
+    /// </summary>
+    public const string ApplyMigrationsOnStartupKey = "Database:ApplyMigrationsOnStartup";
+
     public static IServiceCollection AddPersistenceServices(this IServiceCollection services)
     {
         // Resolved lazily so hosts and tests can supply the connection string through any configuration source.
@@ -37,7 +44,8 @@ public static class PersistenceServiceRegistration
     /// Creates the database when it does not exist and applies every pending migration; returns when
     /// done, so the host can seed and serve right after. Replaces nArchitecture's
     /// <c>UseDbMigrationApplier</c>, which returns without migrating when it cannot connect — exactly
-    /// the case of a database that does not exist yet (VERIFY V-1).
+    /// the case of a database that does not exist yet (VERIFY V-1). The host calls it only when
+    /// <see cref="ApplyMigrationsOnStartupKey"/> is true (review 2 N-4).
     /// </summary>
     public static async Task ApplyMigrationsAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
     {

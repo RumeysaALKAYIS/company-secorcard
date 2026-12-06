@@ -48,8 +48,9 @@ public class LoginCommand : IRequest<LoggedResponse>
 
         public async Task<LoggedResponse> Handle(LoginCommand request, CancellationToken cancellationToken)
         {
-            // R3: a locked email is refused before the password is even looked at (also when correct).
-            LoginLockState lockState = await _loginThrottle.GetStateAsync(request.Email, cancellationToken);
+            // R3: the attempt is recorded before the password is looked at; a locked email is refused
+            // (also when the password is correct). Recording first bounds parallel attempts (review 1 H-1).
+            LoginLockState lockState = await _loginThrottle.RegisterAttemptAsync(request.Email, cancellationToken);
             await _authBusinessRules.LoginShouldNotBeLocked(lockState);
 
             User? user = await _userRepository.GetForAuthenticationByEmailAsync(
@@ -58,10 +59,7 @@ public class LoginCommand : IRequest<LoggedResponse>
             );
             PasswordCheckResult passwordCheck = _authBusinessRules.CheckPassword(user, request.Password);
             if (user is null || passwordCheck is PasswordCheckResult.Failed)
-            {
-                await _loginThrottle.RecordFailureAsync(request.Email, cancellationToken);
-                throw await _authBusinessRules.InvalidCredentials();
-            }
+                throw await _authBusinessRules.InvalidCredentials(); // the recorded attempt stays as the failure
 
             await _loginThrottle.ResetAsync(request.Email, cancellationToken);
 

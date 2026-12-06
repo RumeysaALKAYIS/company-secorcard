@@ -16,7 +16,26 @@ public sealed class LoginAttemptRepository : ILoginAttemptRepository
         _timeProvider = timeProvider;
     }
 
-    public async Task<IReadOnlyList<DateTimeOffset>> GetFailuresSinceAsync(
+    public async Task<Guid> AddAttemptAsync(
+        string normalizedEmail,
+        DateTimeOffset attemptedAt,
+        CancellationToken cancellationToken = default
+    )
+    {
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        LoginAttempt attempt = new()
+        {
+            Id = Guid.CreateVersion7(now),
+            NormalizedEmail = normalizedEmail,
+            AttemptedAt = attemptedAt.ToUniversalTime(),
+            CreatedDate = now.UtcDateTime,
+        };
+        _context.LoginAttempts.Add(attempt);
+        await _context.SaveChangesAsync(cancellationToken);
+        return attempt.Id;
+    }
+
+    public async Task<IReadOnlyList<DateTimeOffset>> GetAttemptsSinceAsync(
         string normalizedEmail,
         DateTimeOffset since,
         CancellationToken cancellationToken = default
@@ -28,34 +47,12 @@ public sealed class LoginAttemptRepository : ILoginAttemptRepository
             .Select(a => a.AttemptedAt)
             .ToListAsync(cancellationToken);
 
-    public async Task AddFailureAsync(
-        string normalizedEmail,
-        DateTimeOffset attemptedAt,
-        CancellationToken cancellationToken = default
-    )
-    {
-        DateTimeOffset now = _timeProvider.GetUtcNow();
-        _context.LoginAttempts.Add(
-            new LoginAttempt
-            {
-                Id = Guid.CreateVersion7(now),
-                NormalizedEmail = normalizedEmail,
-                AttemptedAt = attemptedAt.ToUniversalTime(),
-                CreatedDate = now.UtcDateTime,
-            }
-        );
-        await _context.SaveChangesAsync(cancellationToken);
-    }
+    public Task DeleteAttemptAsync(Guid id, CancellationToken cancellationToken = default) =>
+        _context.LoginAttempts.Where(a => a.Id == id).ExecuteDeleteAsync(cancellationToken);
 
-    public Task DeleteFailuresUntilAsync(
-        string normalizedEmail,
-        DateTimeOffset before,
-        CancellationToken cancellationToken = default
-    ) =>
-        _context
-            .LoginAttempts.Where(a => a.NormalizedEmail == normalizedEmail && a.AttemptedAt <= before)
-            .ExecuteDeleteAsync(cancellationToken);
+    public Task DeleteAttemptsUntilAsync(DateTimeOffset before, CancellationToken cancellationToken = default) =>
+        _context.LoginAttempts.Where(a => a.AttemptedAt <= before).ExecuteDeleteAsync(cancellationToken);
 
-    public Task DeleteAllFailuresAsync(string normalizedEmail, CancellationToken cancellationToken = default) =>
+    public Task DeleteAllAttemptsAsync(string normalizedEmail, CancellationToken cancellationToken = default) =>
         _context.LoginAttempts.Where(a => a.NormalizedEmail == normalizedEmail).ExecuteDeleteAsync(cancellationToken);
 }

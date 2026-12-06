@@ -85,12 +85,11 @@ public class LoginCommand : IRequest<LoggedResponse>
 
             AccessToken createdAccessToken = await _authService.CreateAccessToken(user);
 
-            Domain.Entities.RefreshToken createdRefreshToken = await _authService.CreateRefreshToken(user, request.IpAddress);
-            Domain.Entities.RefreshToken addedRefreshToken = await _authService.AddRefreshToken(createdRefreshToken);
+            IssuedRefreshToken issuedRefreshToken = await _authService.IssueRefreshToken(user, request.IpAddress);
             await _authService.DeleteExpiredRefreshTokens(user.Id);
 
             loggedResponse.AccessToken = createdAccessToken;
-            loggedResponse.RefreshToken = addedRefreshToken;
+            loggedResponse.RefreshToken = issuedRefreshToken;
             return loggedResponse;
         }
     }

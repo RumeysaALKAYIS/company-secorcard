@@ -155,6 +155,35 @@ public class RefreshTests : IClassFixture<ApiFactory>
         Assert.Equal(1, rows);
     }
 
+    /// <summary>
+    /// Review 1 L-5: the database holds only a SHA-256 hash of each refresh token (also of the
+    /// successor in the chain), so a database leak yields no usable session.
+    /// </summary>
+    [Fact]
+    public async Task RefreshTokens_AreStoredOnlyAsSha256Hash()
+    {
+        TestUser user = await _factory.CreateOrganizationWithUserAsync();
+        string first = (await _client.LoginAsync(user)).Cookie!.Value;
+        string second = (await _client.RefreshAsync(first)).Cookie!.Value;
+
+        using IServiceScope scope = _factory.Services.CreateScope();
+        BaseDbContext context = scope.ServiceProvider.GetRequiredService<BaseDbContext>();
+        List<Domain.Entities.RefreshToken> rows = await context
+            .RefreshTokens.Where(r => r.UserId == user.Id)
+            .OrderBy(r => r.CreatedDate)
+            .ThenBy(r => r.Id)
+            .ToListAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, rows.Count);
+        Assert.DoesNotContain(rows, r => r.Token == first || r.Token == second);
+        Assert.DoesNotContain(rows, r => r.ReplacedByToken == second);
+        Assert.Contains(rows, r => r.Token == sha256Hex(first) && r.ReplacedByToken == sha256Hex(second));
+        Assert.Contains(rows, r => r.Token == sha256Hex(second) && r.RevokedDate is null);
+    }
+
+    private static string sha256Hex(string value) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value)));
+
     [Fact]
     public async Task ReuseRevocation_DoesNotAffectOtherSessions()
     {

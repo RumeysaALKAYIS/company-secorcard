@@ -27,7 +27,7 @@
 
 ## AuthN / AuthZ
 - **Kimlik doğrulama:** nArchitecture Core.Security — JWT access token (15 dk) + refresh token
-  (**httpOnly, Secure, SameSite=Strict** cookie, sunucuda saklı, rotasyonlu); e-posta + parola,
+  (**httpOnly, Secure, SameSite=Strict** cookie, sunucuda yalnız SHA-256 özeti saklı, rotasyonlu ve atomik); e-posta + parola,
   Google ve Microsoft ile giriş. SSO v2.
 - **Parola saklama:** nArchitecture `HashingHelper` (tek tur HMACSHA512) **kullanılmaz**;
   `PasswordHasher<T>` (PBKDF2-HMAC-SHA512, ≥100.000 iterasyon, sabit süreli karşılaştırma) —

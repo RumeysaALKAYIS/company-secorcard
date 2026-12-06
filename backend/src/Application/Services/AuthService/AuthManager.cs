@@ -6,6 +6,10 @@ using NArchitecture.Core.Security.JWT;
 
 namespace Application.Services.AuthService;
 
+/// <remarks>
+/// Refresh tokens are stored only as their SHA-256 hash (<see cref="RefreshTokenHash"/>), in both
+/// <c>Token</c> and <c>ReplacedByToken</c>; the plain value exists only in the client's cookie.
+/// </remarks>
 public class AuthManager : IAuthService
 {
     /// <summary>Upper bound when walking a rotation chain (a chain is one token per refresh).</summary>
@@ -32,11 +36,8 @@ public class AuthManager : IAuthService
         return Task.FromResult(accessToken);
     }
 
-    public async Task<RefreshToken> AddRefreshToken(RefreshToken refreshToken)
-    {
-        RefreshToken addedRefreshToken = await _refreshTokenRepository.AddAsync(refreshToken);
-        return addedRefreshToken;
-    }
+    public async Task<IssuedRefreshToken> IssueRefreshToken(User user, string ipAddress) =>
+        (await issueAsync(user, ipAddress)).Issued;
 
     public Task DeleteExpiredRefreshTokens(Guid userId) => _refreshTokenRepository.DeleteExpiredRefreshTokensAsync(userId);
 
@@ -44,40 +45,34 @@ public class AuthManager : IAuthService
     {
         if (string.IsNullOrEmpty(token))
             return null;
-        RefreshToken? refreshToken = await _refreshTokenRepository.GetAsync(predicate: r => r.Token == token);
-        return refreshToken;
+        string hash = RefreshTokenHash.Of(token);
+        return await _refreshTokenRepository.GetAsync(predicate: r => r.Token == hash);
     }
 
-    public async Task RevokeRefreshToken(
-        RefreshToken refreshToken,
-        string ipAddress,
-        string? reason = null,
-        string? replacedByToken = null
-    )
+    public async Task RevokeRefreshToken(RefreshToken refreshToken, string ipAddress, string? reason = null)
     {
         refreshToken.RevokedDate = _timeProvider.GetUtcNow().UtcDateTime;
         refreshToken.RevokedByIp = ipAddress;
         refreshToken.ReasonRevoked = reason;
-        refreshToken.ReplacedByToken = replacedByToken;
         await _refreshTokenRepository.UpdateAsync(refreshToken);
     }
 
-    public async Task<RefreshToken?> RotateRefreshToken(User user, RefreshToken refreshToken, string ipAddress)
+    public async Task<IssuedRefreshToken?> RotateRefreshToken(User user, RefreshToken refreshToken, string ipAddress)
     {
         // The successor is stored before the old token is revoked, so a concurrent request that loses
         // the race always finds it when it revokes the chain.
-        RefreshToken newRefreshToken = await AddRefreshToken(await CreateRefreshToken(user, ipAddress));
+        (RefreshToken stored, IssuedRefreshToken issued) = await issueAsync(user, ipAddress);
         bool rotated = await _refreshTokenRepository.TryRevokeAsync(
             refreshToken.Id,
             ipAddress,
             reason: "Replaced by new token",
-            replacedByToken: newRefreshToken.Token
+            replacedByToken: stored.Token
         );
         if (rotated)
-            return newRefreshToken;
+            return issued;
 
         // Another request used the token first: the successor was never handed out.
-        await RevokeRefreshToken(newRefreshToken, ipAddress, reason: "Concurrent use of a refresh token");
+        await RevokeRefreshToken(stored, ipAddress, reason: "Concurrent use of a refresh token");
         return null;
     }
 
@@ -95,13 +90,16 @@ public class AuthManager : IAuthService
         }
     }
 
-    public Task<RefreshToken> CreateRefreshToken(User user, string ipAddress)
+    private async Task<(RefreshToken Stored, IssuedRefreshToken Issued)> issueAsync(User user, string ipAddress)
     {
         NArchitecture.Core.Security.Entities.RefreshToken<Guid, Guid> coreRefreshToken = _tokenHelper.CreateRefreshToken(
             user,
             ipAddress
         );
         RefreshToken refreshToken = RefreshTokenMapper.ToRefreshToken(coreRefreshToken);
-        return Task.FromResult(refreshToken);
+        IssuedRefreshToken issued = new(refreshToken.Token, refreshToken.ExpirationDate);
+        refreshToken.Token = RefreshTokenHash.Of(refreshToken.Token);
+        RefreshToken stored = await _refreshTokenRepository.AddAsync(refreshToken);
+        return (stored, issued);
     }
 }

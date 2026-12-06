@@ -1,6 +1,7 @@
 using Application.Features.Auth.Commands.Login;
 using Application.Features.Auth.Commands.Logout;
 using Application.Features.Auth.Commands.RefreshToken;
+using Application.Services.AuthService;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WebAPI.Controllers.Requests;
@@ -68,7 +69,7 @@ public class AuthController : BaseController
         return NoContent();
     }
 
-    private void setRefreshTokenCookie(Domain.Entities.RefreshToken refreshToken) =>
+    private void setRefreshTokenCookie(IssuedRefreshToken refreshToken) =>
         Response.Cookies.Append(
             RefreshTokenCookieName,
             refreshToken.Token,

@@ -60,11 +60,7 @@ public class RefreshTokenCommand : IRequest<RefreshedTokensResponse>
 
             // Atomic rotation (review 1 M-1): only one request can revoke the presented token. A request
             // that loses the race presented an already used token — a reuse, handled like the one above.
-            Domain.Entities.RefreshToken? addedRefreshToken = await _authService.RotateRefreshToken(
-                user,
-                refreshToken,
-                request.IpAddress
-            );
+            IssuedRefreshToken? addedRefreshToken = await _authService.RotateRefreshToken(user, refreshToken, request.IpAddress);
             if (addedRefreshToken is null)
             {
                 await _authService.RevokeDescendantRefreshTokens(

@@ -92,6 +92,20 @@ nArchitecture'ın `NArchitecture.Core.Security.Entities` temel tiplerinden türe
 - `LoggingBehavior` + Serilog dosya logger'ı (repo içine `/logs` yazıyordu); `AllowAnyOrigin` CORS;
   `RevokeToken` komutu (yerine `logout`).
 
+## Veritabanı migration'ları (review 2 N-4, spec 0001)
+
+- Uygulama açılışta veritabanını yalnızca `Database:ApplyMigrationsOnStartup` `true` ise oluşturur
+  ve migration'ları uygular (`PersistenceServiceRegistration.ApplyMigrationsAsync`, seed'den önce).
+  Varsayılan `false` (`appsettings.json`); yalnız `appsettings.Development.json` `true` yapar.
+  `--export-openapi` her durumda veritabanına dokunmadan çıkar.
+- **Üretim (ve Development dışı her ortam):** migration ayrı bir dağıtım adımıdır — ör.
+  `dotnet ef migrations bundle` ile üretilen paket, DDL yetkisi olan bir kullanıcıyla uygulamadan
+  önce çalıştırılır. Uygulamanın çalışma zamanındaki veritabanı kullanıcısı yalnız veri işlemleri
+  (DML) yapar; `CREATEDB` ya da DDL yetkisi gerekmez ve verilmez.
+- Seed (demo kurumlar) yalnız Development'ta çalışır.
+- Entegrasyon testleri veritabanını kendileri oluşturup migrate eder (`TestDatabase`); açılıştaki
+  davranış `MigrationsOnStartupTests` ve `DevelopmentSeederTests` ile kanıtlanır.
+
 ## Deliberately out of scope
 
 - Mikroservis, mesaj kuyruğu, olay kaynağı (event sourcing) — EventLog bir denetim kaydıdır,

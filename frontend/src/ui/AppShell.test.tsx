@@ -1,7 +1,9 @@
 import { screen, within } from '@testing-library/react';
+import { http } from 'msw/http';
 import { describe, expect, it } from 'vitest';
 import { resetSessionForTests } from '../auth/session';
 import { setViewportWidth } from '../test/matchMedia';
+import { problem, server } from '../test/msw';
 import { renderApp } from '../test/renderApp';
 
 function openKarneAt(width: number) {
@@ -40,6 +42,21 @@ describe('AppShell (AC-9)', () => {
     await user.click(menuButton);
     await user.keyboard('{Escape}');
     expect(menuButton.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('≤640 px menüden çıkış başarısız → uyarı menüde görünür, Giriş\'e gidilmez', async () => {
+    server.use(http.post('/api/auth/logout', () => problem(503, { correlationId: '0193f7c2-telefon' })));
+    const { user } = openKarneAt(390);
+    await screen.findByText('Karne — 2026 Q4');
+
+    await user.click(screen.getByRole('button', { name: 'Menüyü aç' }));
+    const menu = document.getElementById('mobile-menu') as HTMLElement;
+    await user.click(within(menu).getByRole('button', { name: 'Çıkış' }));
+
+    const alert = await within(menu).findByRole('alert');
+    expect(alert.textContent).toBe('Çıkış tamamlanamadı. Lütfen tekrar deneyin. Destek kodu: 0193f7c2-telefon');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.queryByRole('heading', { name: 'Giriş yap' })).toBeNull();
   });
 
   it('geniş ekranda yan menü görünür, menü düğmesi yok', async () => {

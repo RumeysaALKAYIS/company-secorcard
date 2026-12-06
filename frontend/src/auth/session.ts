@@ -20,6 +20,8 @@ export type LoginResult =
   | { kind: 'locked' }
   | { kind: 'failed'; correlationId: string | undefined };
 
+export type LogoutResult = { kind: 'ok' } | { kind: 'failed'; correlationId: string | undefined };
+
 /** Thrown by authorizedFetch when the session could not be renewed. */
 export class SessionExpiredError extends Error {
   constructor() {
@@ -147,18 +149,29 @@ export const session = {
     return { kind: 'failed', correlationId: error.correlationId };
   },
 
-  /** Ends this browser's session only (R5); the server revokes the refresh cookie. */
-  logout: async (): Promise<void> => {
+  /**
+   * Ends this browser's session only (R5); the server revokes the refresh cookie. The local session
+   * ends only when the server confirms (2xx) or the session is already gone (401). On a network or
+   * server error the httpOnly cookie survives, so ending locally would let the next app start
+   * restore the session silently (review 1, L-3): the caller shows the failure and stays put.
+   */
+  logout: async (): Promise<LogoutResult> => {
+    let response: Response;
     try {
-      let response = await send('/api/auth/logout', { method: 'POST' });
+      response = await send('/api/auth/logout', { method: 'POST' });
       if (response.status === 401 && (await refreshOnce())) {
         response = await send('/api/auth/logout', { method: 'POST' });
       }
     } catch {
-      // Best effort: the local session ends regardless.
+      return { kind: 'failed', correlationId: undefined };
+    }
+    if (!response.ok && response.status !== 401) {
+      const error = await toApiError(response);
+      return { kind: 'failed', correlationId: error.correlationId };
     }
     accessToken = null;
     setSnapshot({ status: 'anonymous', expired: false });
+    return { kind: 'ok' };
   },
 
   /**

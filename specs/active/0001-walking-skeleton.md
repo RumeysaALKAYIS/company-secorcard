@@ -1,6 +1,6 @@
 # Spec 0001 — Walking skeleton: giriş, kurum izolasyonu ve boş Karne kabuğu
 
-- Status: Draft
+- Status: Approved
 - Mode: lite
 - Plan: `specs/plans/0001-plan.md`
 - Self-critique: done

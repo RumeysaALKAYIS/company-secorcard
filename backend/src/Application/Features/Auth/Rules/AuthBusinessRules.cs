@@ -1,11 +1,11 @@
 using Application.Features.Auth.Constants;
 using Application.Services.Repositories;
+using Application.Services.Security;
 using Domain.Entities;
 using NArchitecture.Core.Application.Rules;
 using NArchitecture.Core.CrossCuttingConcerns.Exception.Types;
 using NArchitecture.Core.Localization.Abstraction;
 using NArchitecture.Core.Security.Enums;
-using NArchitecture.Core.Security.Hashing;
 
 namespace Application.Features.Auth.Rules;
 
@@ -13,11 +13,17 @@ public class AuthBusinessRules : BaseBusinessRules
 {
     private readonly IUserRepository _userRepository;
     private readonly ILocalizationService _localizationService;
+    private readonly IPasswordService _passwordService;
 
-    public AuthBusinessRules(IUserRepository userRepository, ILocalizationService localizationService)
+    public AuthBusinessRules(
+        IUserRepository userRepository,
+        ILocalizationService localizationService,
+        IPasswordService passwordService
+    )
     {
         _userRepository = userRepository;
         _localizationService = localizationService;
+        _passwordService = passwordService;
     }
 
     private async Task throwBusinessException(string messageKey)
@@ -83,7 +89,7 @@ public class AuthBusinessRules : BaseBusinessRules
 
     public async Task UserPasswordShouldBeMatch(User user, string password)
     {
-        if (!HashingHelper.VerifyPasswordHash(password, user!.PasswordHash, user.PasswordSalt))
+        if (_passwordService.Verify(user, password) is PasswordCheckResult.Failed)
             await throwBusinessException(AuthMessages.PasswordDontMatch);
     }
 }

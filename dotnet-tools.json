@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "isRoot": true,
+  "tools": {
+    "narchitecture.gen": {
+      "version": "2.2.0",
+      "commands": [
+        "nArchGen"
+      ],
+      "rollForward": false
+    }
+  }
+}

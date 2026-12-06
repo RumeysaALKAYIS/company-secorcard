@@ -73,9 +73,26 @@ async function doRefresh(): Promise<boolean> {
   }
 }
 
+/** Name of the Web Lock that serializes refresh across this origin's tabs. */
+const REFRESH_LOCK = 'secorcard-refresh';
+
+/**
+ * One refresh at a time across tabs (review 1, M-2). The refresh cookie rotates on every use and the
+ * server revokes the whole chain when a rotated cookie comes back, so two tabs must never send the
+ * same cookie: while one tab holds the lock the other waits, and then sends the cookie the first
+ * tab's rotation already replaced. Without the Web Locks API (old browsers, jsdom) only the in-tab
+ * dedupe of refreshOnce applies.
+ */
+function refreshAcrossTabs(): Promise<boolean> {
+  const locks: LockManager | undefined = 'locks' in navigator ? navigator.locks : undefined;
+  if (locks === undefined) return doRefresh();
+  // doRefresh never rejects, so a rejection means the lock itself failed (e.g. SecurityError).
+  return locks.request(REFRESH_LOCK, doRefresh).catch(doRefresh);
+}
+
 /** One refresh at a time: concurrent 401s share the same request (the cookie rotates). */
 function refreshOnce(): Promise<boolean> {
-  refreshInFlight ??= doRefresh().finally(() => {
+  refreshInFlight ??= refreshAcrossTabs().finally(() => {
     refreshInFlight = null;
   });
   return refreshInFlight;

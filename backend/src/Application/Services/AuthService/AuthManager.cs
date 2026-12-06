@@ -38,12 +38,7 @@ public class AuthManager : IAuthService
         return addedRefreshToken;
     }
 
-    public async Task DeleteExpiredRefreshTokens(Guid userId)
-    {
-        List<RefreshToken> refreshTokens = await _refreshTokenRepository.GetExpiredRefreshTokensAsync(userId);
-        if (refreshTokens.Count > 0)
-            await _refreshTokenRepository.DeleteRangeAsync(refreshTokens);
-    }
+    public Task DeleteExpiredRefreshTokens(Guid userId) => _refreshTokenRepository.DeleteExpiredRefreshTokensAsync(userId);
 
     public async Task<RefreshToken?> GetRefreshTokenByToken(string token)
     {
@@ -67,16 +62,28 @@ public class AuthManager : IAuthService
         await _refreshTokenRepository.UpdateAsync(refreshToken);
     }
 
-    public async Task<RefreshToken> RotateRefreshToken(User user, RefreshToken refreshToken, string ipAddress)
+    public async Task<RefreshToken?> RotateRefreshToken(User user, RefreshToken refreshToken, string ipAddress)
     {
-        RefreshToken newRefreshToken = await CreateRefreshToken(user, ipAddress);
-        await RevokeRefreshToken(refreshToken, ipAddress, reason: "Replaced by new token", newRefreshToken.Token);
-        return newRefreshToken;
+        // The successor is stored before the old token is revoked, so a concurrent request that loses
+        // the race always finds it when it revokes the chain.
+        RefreshToken newRefreshToken = await AddRefreshToken(await CreateRefreshToken(user, ipAddress));
+        bool rotated = await _refreshTokenRepository.TryRevokeAsync(
+            refreshToken.Id,
+            ipAddress,
+            reason: "Replaced by new token",
+            replacedByToken: newRefreshToken.Token
+        );
+        if (rotated)
+            return newRefreshToken;
+
+        // Another request used the token first: the successor was never handed out.
+        await RevokeRefreshToken(newRefreshToken, ipAddress, reason: "Concurrent use of a refresh token");
+        return null;
     }
 
     public async Task RevokeDescendantRefreshTokens(RefreshToken refreshToken, string ipAddress, string reason)
     {
-        string? nextToken = refreshToken.ReplacedByToken;
+        string? nextToken = await _refreshTokenRepository.GetReplacedByTokenAsync(refreshToken.Id);
         for (int step = 0; nextToken is not null && step < MaxChainLength; step++)
         {
             RefreshToken? child = await _refreshTokenRepository.GetAsync(predicate: r => r.Token == nextToken);

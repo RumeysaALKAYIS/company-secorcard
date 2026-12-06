@@ -22,7 +22,11 @@ public interface IAuthService
     /// </summary>
     public Task RevokeDescendantRefreshTokens(RefreshToken refreshToken, string ipAddress, string reason);
 
-    public Task RevokeRefreshToken(RefreshToken token, string ipAddress, string? reason = null);
+    /// <summary>
+    /// Revokes the token if it is not revoked yet, with one conditional update that never touches its
+    /// successor (<c>ReplacedByToken</c>). False: it was already revoked (review 2 N-1).
+    /// </summary>
+    public Task<bool> RevokeRefreshToken(RefreshToken token, string ipAddress, string reason);
 
     /// <summary>
     /// Stores a successor for <paramref name="refreshToken"/> and revokes it atomically (review 1 M-1).

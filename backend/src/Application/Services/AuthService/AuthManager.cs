@@ -17,17 +17,11 @@ public class AuthManager : IAuthService
 
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly ITokenHelper<Guid, int, Guid> _tokenHelper;
-    private readonly TimeProvider _timeProvider;
 
-    public AuthManager(
-        IRefreshTokenRepository refreshTokenRepository,
-        ITokenHelper<Guid, int, Guid> tokenHelper,
-        TimeProvider timeProvider
-    )
+    public AuthManager(IRefreshTokenRepository refreshTokenRepository, ITokenHelper<Guid, int, Guid> tokenHelper)
     {
         _refreshTokenRepository = refreshTokenRepository;
         _tokenHelper = tokenHelper;
-        _timeProvider = timeProvider;
     }
 
     public Task<AccessToken> CreateAccessToken(User user)
@@ -49,13 +43,10 @@ public class AuthManager : IAuthService
         return await _refreshTokenRepository.GetAsync(predicate: r => r.Token == hash);
     }
 
-    public async Task RevokeRefreshToken(RefreshToken refreshToken, string ipAddress, string? reason = null)
-    {
-        refreshToken.RevokedDate = _timeProvider.GetUtcNow().UtcDateTime;
-        refreshToken.RevokedByIp = ipAddress;
-        refreshToken.ReasonRevoked = reason;
-        await _refreshTokenRepository.UpdateAsync(refreshToken);
-    }
+    // Review 2 N-1: a conditional update of the revocation columns only. UpdateAsync (DbContext.Update)
+    // would write every column with the values read earlier and wipe a concurrent rotation's ReplacedByToken.
+    public Task<bool> RevokeRefreshToken(RefreshToken refreshToken, string ipAddress, string reason) =>
+        _refreshTokenRepository.TryRevokeAsync(refreshToken.Id, ipAddress, reason, replacedByToken: null);
 
     public async Task<IssuedRefreshToken?> RotateRefreshToken(User user, RefreshToken refreshToken, string ipAddress)
     {
@@ -78,15 +69,21 @@ public class AuthManager : IAuthService
 
     public async Task RevokeDescendantRefreshTokens(RefreshToken refreshToken, string ipAddress, string reason)
     {
+        // Review 2 N-1: each link is revoked conditionally (a no-op when already revoked) and the next
+        // link is read from the database after that, never from the copy read before. If a concurrent
+        // request rotated the child in between, its successor is found and revoked in the next step; if
+        // the revocation came first, that rotation fails and revokes its own successor.
         string? nextToken = await _refreshTokenRepository.GetReplacedByTokenAsync(refreshToken.Id);
         for (int step = 0; nextToken is not null && step < MaxChainLength; step++)
         {
-            RefreshToken? child = await _refreshTokenRepository.GetAsync(predicate: r => r.Token == nextToken);
+            RefreshToken? child = await _refreshTokenRepository.GetAsync(
+                predicate: r => r.Token == nextToken,
+                enableTracking: false
+            );
             if (child is null)
                 return;
-            if (child.RevokedDate is null)
-                await RevokeRefreshToken(child, ipAddress, reason);
-            nextToken = child.ReplacedByToken;
+            await RevokeRefreshToken(child, ipAddress, reason);
+            nextToken = await _refreshTokenRepository.GetReplacedByTokenAsync(child.Id);
         }
     }
 

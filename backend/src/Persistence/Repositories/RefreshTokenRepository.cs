@@ -27,16 +27,21 @@ public class RefreshTokenRepository : GuidRepositoryBase<RefreshToken>, IRefresh
     )
     {
         DateTime now = UtcNow;
+        // Only the columns of this transition are written (review 2 N-1): a full-row update would
+        // overwrite the ReplacedByToken a concurrent rotation has just stored.
         int affected = await Context
             .RefreshTokens.Where(r => r.Id == id && r.RevokedDate == null)
             .ExecuteUpdateAsync(
                 setters =>
+                {
                     setters
                         .SetProperty(r => r.RevokedDate, now)
                         .SetProperty(r => r.RevokedByIp, revokedByIp)
                         .SetProperty(r => r.ReasonRevoked, reason)
-                        .SetProperty(r => r.ReplacedByToken, replacedByToken)
-                        .SetProperty(r => r.UpdatedDate, now),
+                        .SetProperty(r => r.UpdatedDate, now);
+                    if (replacedByToken is not null)
+                        setters.SetProperty(r => r.ReplacedByToken, replacedByToken);
+                },
                 cancellationToken
             );
         return affected == 1;

@@ -50,6 +50,25 @@
 | Excel içe aktarım | ✔ | ✔ | ✔ | — |
 | Kullanıcı ve kurum ayarları | ✔ | — | — | — |
 
+### Rol → operation claim eşlemesi (spec 0001)
+Her kullanıcının `User.Role` alanında **tek** rolü vardır (`Owner`=sahip, `Sales`=satış,
+`Finance`=finans, `Viewer`=görüntüleyici). Rol, girişte access token'a nArchitecture operation
+claim'leri olarak yazılır; istekler `ISecuredRequest.Roles` ile kontrol edilir (eksik claim → 403,
+oturumsuz → 401). Eşlemenin kod karşılığı: `backend/src/Application/Services/Security/RoleOperationClaims.cs`
+— matrisin parçasıdır, aynı izin listesi kuralı geçerlidir. Kullanıcı/claim düzenleyen uç nokta yoktur
+(starter'ın Users/OperationClaims/UserOperationClaims uçları kaldırıldı); `OperationClaims` /
+`UserOperationClaims` tabloları da yoktur.
+
+| Operation claim | Owner | Sales | Finance | Viewer | Matris satırı |
+|---|---|---|---|---|---|
+| `Scorecard.Read` | ✔ | ✔ | ✔ | ✔ | Karne ve tüm listeleri okuma |
+| `Customers.Read` | ✔ | ✔ | ✔ | ✔ | Karne ve tüm listeleri okuma |
+| `Customers.Write` (ekle, düzenle, sil) | ✔ | ✔ | ✔ | — | Müşteri ekle/düzenle (silme düzenleme sayılır) |
+
+`GET /api/me` yalnız oturum ister (claim gerektirmez). Access token ayrıca `org` claim'inde kurum
+kimliğini taşır; `ICurrentTenant` kurumu yalnız buradan okur. Yeni bir özellik kendi claim'ini bu
+tabloya ve `RoleOperationClaims`'e aynı değişiklikte ekler.
+
 ## Dependencies
 - Yeni NuGet veya npm paketi **insan onayıyla** eklenir (plan onayında açıkça listelenir).
 - Kontrol: lisans (MIT, Apache-2.0, BSD, ISC kabul; GPL/AGPL/SSPL yok), aktif bakım (son 12 ayda

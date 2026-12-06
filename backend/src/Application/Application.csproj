@@ -5,7 +5,6 @@
   <ItemGroup>
     <PackageReference Include="NArchitecture.Core.Application" />
     <PackageReference Include="NArchitecture.Core.CrossCuttingConcerns.Exception" />
-    <PackageReference Include="NArchitecture.Core.CrossCuttingConcerns.Logging.Serilog.File" />
     <PackageReference Include="NArchitecture.Core.Localization.Abstraction" />
     <PackageReference Include="NArchitecture.Core.Localization.Resource.Yaml.DependencyInjection" />
     <PackageReference Include="NArchitecture.Core.Mailing" />

@@ -1,3 +1,4 @@
+using Domain.ValueObjects;
 using NArchitecture.Core.Persistence.Repositories;
 
 namespace Domain.Entities;
@@ -18,4 +19,13 @@ public class Organization : Entity<Guid>
     public string TimeZoneId { get; set; } = DefaultTimeZoneId;
 
     public virtual ICollection<User> Users { get; set; } = default!;
+
+    /// <summary>"Today" in the organization's time zone (D6); <paramref name="utcNow"/> comes from a TimeProvider.</summary>
+    public DateOnly TodayAt(DateTimeOffset utcNow)
+    {
+        TimeZoneInfo timeZone = TimeZoneInfo.FindSystemTimeZoneById(TimeZoneId);
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(utcNow, timeZone).DateTime);
+    }
+
+    public FiscalQuarter CurrentQuarterAt(DateTimeOffset utcNow) => FiscalQuarter.For(TodayAt(utcNow), FiscalYearStartMonth);
 }

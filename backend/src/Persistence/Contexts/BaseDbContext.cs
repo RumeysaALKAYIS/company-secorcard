@@ -17,6 +17,7 @@ public class BaseDbContext : DbContext
     public DbSet<User> Users { get; set; }
     public DbSet<Organization> Organizations { get; set; }
     public DbSet<LoginAttempt> LoginAttempts { get; set; }
+    public DbSet<Customer> Customers { get; set; }
 
     public BaseDbContext(DbContextOptions<BaseDbContext> dbContextOptions, ICurrentTenant currentTenant)
         : base(dbContextOptions)

@@ -30,3 +30,8 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
 - **B-5** — KVKK süreçleri (aydınlatma metni, kişisel veri silme talebi) — Source: bootstrap
   2026-12-06 — Severity: medium — Recommendation: pilot canlıya geçmeden önce ürün/hukuk kararı +
   spec — Deferred by: Rumeysa Alkayisn, 2026-12-06, ürün kararı
+- **B-6** — Kullanılmayan ikinci faktör kodu (`AuthenticatorManager` e-posta/OTP), içindeki İngilizce
+  kullanıcı metinleri ve yalnız onun için gelen MailKit bağımlılığı — Source: review 1 I-2, spec 0001,
+  2026-12-06 — Severity: low — Recommendation: ikinci faktör spec'i gelince Türkçeleştir ve
+  sınırla; gelmezse kodu ve MailKit'i kaldır — Deferred by: agent (ADR-0002), 2026-12-06, ikinci
+  faktörü ayarlayan uç nokta yok, bu dilimde ölü kod

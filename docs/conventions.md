@@ -38,7 +38,7 @@
 ## Error handling
 - Tek desen: nArchitecture exception middleware'i → **ProblemDetails (RFC 7807)**.
   `BusinessException` → 400 · `ValidationException` → 400 (alan bazında hatalar) ·
-  `AuthorizationException` → 401/403 · `NotFoundException` → 404.
+  `SessionInvalidException` (oturum yok/geçersiz, hatalı kimlik bilgisi) → 401 · `AuthorizationException` (eksik operation claim) → 403 · `NotFoundException` → 404 (ayrıntı: `docs/security.md`).
 - İş kuralı ihlali `Features/<X>/Rules` içinde `BusinessException` fırlatır; mesaj anahtarı
   `Constants` içinde, Türkçe metni nArchitecture YAML localization dosyasındadır.
 - Başka kurumun kaydı istendiğinde **404** döner (varlığı sızdırmamak için, `docs/security.md`).

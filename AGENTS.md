@@ -34,5 +34,6 @@ kiracılı SaaS. .NET 10 + nArchitecture 2.0 · React 19 + TypeScript · Postgre
 | Decisions (ADRs) · roles (who may do what) | `docs/decisions/` · `docs/roles/` |
 | Specs & plans | `specs/active/` · `specs/plans/` · shipped → `specs/done/` · deferred findings → `specs/backlog.md` |
 | Processes & gates · prompts & recovery ramps | `workflows/` · `prompts/` |
+| **Project process overrides** (mockup, agent triage, parallel worktrees — wins over `workflows/`) | `docs/process.md` (ADR-0002) |
 | Every command: what it does, where it stops, lite vs strict | `docs/commands.md` |
 | The single verification command | `scripts/check` |

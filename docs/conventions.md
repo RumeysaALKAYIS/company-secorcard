@@ -86,6 +86,10 @@
 - `dotnet test --solution` trait filtresiyle eşleşmeyen projelerde 8 ("sıfır test") ile çıkar;
   `--ignore-exit-code 8` tek başına tüm seçim boşken de yeşil verir — test adımları
   `scripts/backend-tests.sh` ile çalışır, toplam 0 ise kırmızı — from plan 0001, 2026-12-06.
+- Microsoft Testing Platform özeti Linux/CI terminalinde ANSI renk kodu taşır (`ESC[m  total: 60`);
+  satır başına bağlı bir desen sayıyı kaçırır ve yeşil koşuyu "sıfır test" sanar — çıktıyı
+  ayrıştırmadan önce renk kodlarını temizle; Windows'ta görünmez, CI'da görünür —
+  from VERIFY (spec 0001), 2026-12-07.
 - Kökte `global.json` yoksa `dotnet` en yeni SDK'ya (11) düşer ve `dotnet test --solution` eski
   VSTest moduna geçer (MSB1001) — `global.json` repo kökündedir — from plan 0001, 2026-12-06.
 - nArchitecture `UpdateAsync` (`DbContext.Update`) her sütunu daha önce okunan değerlerle yazar ve

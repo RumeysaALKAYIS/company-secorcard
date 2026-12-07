@@ -20,7 +20,9 @@ DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_CLI_UI_LANGUAGE=en \
 cat "$out"
 [ "$rc" -eq 0 ] || exit "$rc"
 
-total=$(sed -n 's/^[[:space:]]*total:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$out" | tail -1)
+# The summary may carry ANSI colour codes (Linux/CI terminal: "ESC[m  total: 60"); strip them first.
+esc=$(printf '\033')
+total=$(sed "s/${esc}\[[0-9;]*m//g" "$out" | sed -n 's/^[[:space:]]*total:[[:space:]]*\([0-9][0-9]*\).*/\1/p' | tail -1)
 if [ -z "$total" ] || [ "$total" -eq 0 ]; then
   echo "backend-tests: the filter '$*' ran zero tests (trap T4) — check the trait names" >&2
   exit 1

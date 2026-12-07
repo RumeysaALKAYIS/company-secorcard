@@ -1,6 +1,6 @@
 # Spec 0001 — Walking skeleton: giriş, kurum izolasyonu ve boş Karne kabuğu
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0001-plan.md`
 - Self-critique: done
@@ -93,58 +93,58 @@ olma ekranı; Google/Microsoft girişi; parola sıfırlama; Excel içe aktarım;
   gereği uçtan uca tek dilimdir; (a) tek başına kullanıcıya görünür bir şey üretmez.
 
 ## Acceptance criteria
-- [ ] AC-1 — Demo Kurum A'nın `sahip` kullanıcısı doğru e-posta/parolayla giriş yapınca Karne
+- [x] AC-1 — Demo Kurum A'nın `sahip` kullanıcısı doğru e-posta/parolayla giriş yapınca Karne
   ekranını görür; üst çubukta kendi adı, rolü ("Sahip"), "Demo Kurum A" ve kurumun mali yılına
   göre o anki çeyrek (sabit saat 2026-12-06 ve Ocak başlangıcıyla "2026 Q4") yazar.
-- [ ] AC-2 — Kayıtlı olmayan e-posta ile ve kayıtlı e-posta + yanlış parola ile yapılan iki giriş
+- [x] AC-2 — Kayıtlı olmayan e-posta ile ve kayıtlı e-posta + yanlış parola ile yapılan iki giriş
   denemesi kullanıcıya birebir aynı mesajı ("E-posta veya parola hatalı.") ve aynı yanıt kodunu
   döndürür.
-- [ ] AC-3 — Aynı e-posta için 15 dk içinde 5. başarısız denemeden sonra doğru parolayla yapılan
+- [x] AC-3 — Aynı e-posta için 15 dk içinde 5. başarısız denemeden sonra doğru parolayla yapılan
   giriş de reddedilir ve kilit mesajı görünür; ilk başarısız denemeden 15 dk sonra (sabit saatle)
   doğru parolayla giriş başarılı olur. Başka bir e-postanın girişi bu kilitten etkilenmez; kayıtlı
   olmayan bir e-posta 5 denemeden sonra aynı kilit mesajını alır; "AYSE@…" ile "ayse@…" aynı
   hesaptır ve aynı sayacı paylaşır.
-- [ ] AC-4 — Kısa ömürlü oturum anahtarının süresi dolduğunda kullanıcı bir sonraki işlemde giriş
+- [x] AC-4 — Kısa ömürlü oturum anahtarının süresi dolduğunda kullanıcı bir sonraki işlemde giriş
   ekranı görmeden devam eder (sessiz yenileme); yenileme anahtarı geçersiz veya süresi dolmuşsa
   Giriş ekranı "Oturumunuzun süresi doldu" mesajıyla açılır. Kullanılmış bir yenileme anahtarı
   tekrar gönderildiğinde reddedilir ve o oturum zincirinin tüm anahtarları geçersiz olur; 7 günü
   geçmiş anahtar reddedilir.
-- [ ] AC-5 — Çıkış yapıldıktan sonra Karne'ye gitmek Giriş ekranına yönlendirir ve çıkıştan önceki
+- [x] AC-5 — Çıkış yapıldıktan sonra Karne'ye gitmek Giriş ekranına yönlendirir ve çıkıştan önceki
   yenileme anahtarıyla yeni oturum alınamaz; aynı kullanıcının başka bir cihazdaki oturumu sürer.
   Oturumu olan kullanıcı Giriş ekranına gidince Karne'ye yönlendirilir. Yenileme anahtarı tarayıcıda betiklerin okuyamayacağı
   biçimde (httpOnly, Secure, SameSite=Strict) tutulur.
-- [ ] AC-6 — Oturumu olmayan biri Karne adresine doğrudan gittiğinde Giriş ekranına yönlendirilir;
+- [x] AC-6 — Oturumu olmayan biri Karne adresine doğrudan gittiğinde Giriş ekranına yönlendirilir;
   API'nin korumalı uçlarına oturumsuz istek 401 alır.
-- [ ] AC-7 — Karne başarılı-boş durumu: dört kahraman kart başlıklarıyla, "—" değeriyle ve
+- [x] AC-7 — Karne başarılı-boş durumu: dört kahraman kart başlıklarıyla, "—" değeriyle ve
   mockup'taki boş metinleriyle; grafik alanı "Karne henüz boş" mesajıyla; yan menüde Karne etkin,
   diğer 4 öğe "yakında" etiketli ve tıklanamaz.
-- [ ] AC-8 — Karne yükleniyor durumunda iskelet kartlar ve ekran okuyucu için "Karne yükleniyor"
+- [x] AC-8 — Karne yükleniyor durumunda iskelet kartlar ve ekran okuyucu için "Karne yükleniyor"
   gösterilir; sunucu hatasında "Karne yüklenemedi", bir korelasyon kodu ve "Tekrar dene" düğmesi
   görünür; "Tekrar dene" isteği yeniden yapar. Hata yanıtında stack trace, SQL veya iç tip adı yoktur.
-- [ ] AC-9 — Ekran genişliği 640 px ve altında menü bir menü düğmesinin arkasındadır (düğme
+- [x] AC-9 — Ekran genişliği 640 px ve altında menü bir menü düğmesinin arkasındadır (düğme
   açar/kapar), kartlar tek sütundadır, yatay kaydırma yoktur.
-- [ ] AC-10 — Kurum A kullanıcısının eklediği müşteriler Kurum B kullanıcısının listesinde yoktur;
+- [x] AC-10 — Kurum A kullanıcısının eklediği müşteriler Kurum B kullanıcısının listesinde yoktur;
   B, A'nın bir müşterisini kimliğiyle okumak, güncellemek veya silmek istediğinde 404 alır; B'nin
   isteğinde A'nın kurum kimliği gönderilse bile müşteri B'nin kurumuna yazılır.
-- [ ] AC-11 — Demo Kurum A'nın `görüntüleyici` kullanıcısı müşteri eklemek istediğinde 403 alır ve
+- [x] AC-11 — Demo Kurum A'nın `görüntüleyici` kullanıcısı müşteri eklemek istediğinde 403 alır ve
   kayıt oluşmaz; aynı kullanıcı müşteri listesini okuyabilir.
-- [ ] AC-12 — Saklanan parola kaydı ADR-0001'deki biçimdedir (PBKDF2-HMAC-SHA512, ≥100.000
+- [x] AC-12 — Saklanan parola kaydı ADR-0001'deki biçimdedir (PBKDF2-HMAC-SHA512, ≥100.000
   iterasyon); veritabanında parola düz metin olarak veya tek turluk özet olarak bulunmaz.
-- [ ] AC-13 — Geliştirme ortamında uygulama ilk açılışta iki demo kurumu ve üç kullanıcıyı oluşturur
+- [x] AC-13 — Geliştirme ortamında uygulama ilk açılışta iki demo kurumu ve üç kullanıcıyı oluşturur
   (tekrar açılışta çoğaltmaz); üretim ortamı ayarıyla açılışta hiçbir demo kaydı oluşmaz.
-- [ ] AC-14 — `docs/architecture.md` "Forbidden dependencies" maddelerinin her biri bir mimari
+- [x] AC-14 — `docs/architecture.md` "Forbidden dependencies" maddelerinin her biri bir mimari
   testle doğrulanır ve testler geçer; kurala aykırı bir bağımlılık eklendiğinde ilgili test kırmızıya
   döner (bilinçli kırma ile kanıtlanır).
-- [ ] AC-15 — `./scripts/check` ve `./scripts/check --fast` bu makinede gerçek adımlarla yeşildir;
+- [x] AC-15 — `./scripts/check` ve `./scripts/check --fast` bu makinede gerçek adımlarla yeşildir;
   her test adımı sıfırdan fazla test çalıştırır; residue testi her iki profilde temizdir; CI'da
   full profil ve `doctor --strict` yeşildir.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |

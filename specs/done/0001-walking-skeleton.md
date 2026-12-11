@@ -149,8 +149,8 @@ olma ekranı; Google/Microsoft girişi; parola sıfırlama; Excel içe aktarım;
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 0 |
+| Fix rounds | 6 (review 3 + VERIFY 2 + CI 1) |
+| Review findings: real / noise / deferred | 16 / 3 / 5 (VERIFY+CI ayrıca: 8 / 0 / 1) |
+| Regressions introduced | 0 |
+| Bugs escaped to production | 0 (henüz üretimde değil) |

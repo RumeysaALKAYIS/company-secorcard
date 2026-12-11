@@ -3,7 +3,7 @@
 - Status: Draft
 - Mode: lite
 - Plan: `specs/plans/0002-plan.md`
-- Self-critique: pending
+- Self-critique: done
 
 ## Intent
 Şirket sahibi (GM), mali yılın her ayı için tahsil edilen gelir hedefini Hedefler ekranında girer;
@@ -31,7 +31,8 @@ metrikleri (B-2), Excel'den hedef aktarımı.
   D11), 0 ile 999.999.999.999 arasındadır. Giriş bin ayracıyla ("4.500.000") ya da ayraçsız
   ("4500000") yazılabilir. 0 geçerli bir hedeftir; alanı boşaltmak o dönemin hedefini kaldırır.
   Kurala uymayan bir değer varsa hiçbir değişiklik kaydedilmez ve alanın yanında neden
-  gösterilir. [NEEDS CLARIFICATION: "₺" işareti ve baştaki/sondaki boşluklar kabul edilsin mi; yanlış yerde bin ayracı ("1.50.000") reddedilsin mi?]
+  gösterilir. Baştaki "₺" işareti ile baştaki ve sondaki boşluklar yok sayılır ("₺1.500.000" kabul);
+  bin ayracı yalnız üçlü gruplar arasında olabilir ("1.50.000" reddedilir).
 - **R5 — Elle çeyrek hedefi (D9).** Sahip bir çeyreğe elle hedef girebilir. Elle hedef varsa o
   çeyreğin geçerli hedefi odur; yoksa geçerli hedef ay toplamıdır. Elle hedef ile ay toplamı
   farklıysa (ve o çeyrekte en az bir ay hedefi varsa) fark, yönüyle birlikte uyarı olarak
@@ -40,7 +41,8 @@ metrikleri (B-2), Excel'den hedef aktarımı.
   tarihçe kaydı üretir: dönem (ay ya da elle çeyrek), eski değer (yoksa "hedef yok"), yeni değer
   (kaldırıldıysa "hedef yok"), değiştiren kişi ve zaman (kurum saat dilimiyle). Değeri değişmeyen
   dönem kayıt üretmez. Tarihçe kayıtları hiçbir yoldan değiştirilemez ve silinemez. Her kullanıcı
-  seçili mali yılın tarihçesini en yeni kayıt üstte görür. [NEEDS CLARIFICATION: tarihçedeki zaman biçimi ne olsun (dakikaya kadar mı, saniye mi)?]
+  seçili mali yılın tarihçesini en yeni kayıt üstte görür. Zaman dakikaya kadar gösterilir
+  ("09.12.2026 14:32"); aynı kayıtta değişen dönemler aynı zamanı taşır.
 - **R7 — Eşzamanlı değişiklik.** Bir kullanıcı ekranı açtıktan sonra aynı mali yılın hedefleri
   başka biri tarafından kaydedilmişse, onun kaydı reddedilir; önceki kaydedilenin değerleri
   korunur ve kullanıcıya ekranı yenilemesi söylenir. Hiçbir değişiklik sessizce ezilmez.
@@ -57,7 +59,8 @@ metrikleri (B-2), Excel'den hedef aktarımı.
 - **Flow:** Yan menü → "Hedefler" (artık "yakında" değil) → seçili mali yılın tablosu →
   (sahip) ay ya da elle çeyrek alanına tutar yazar → "Kaydet" → "Hedefler kaydedildi" →
   tarihçede yeni kayıtlar. "Vazgeç" kaydedilmemiş değişiklikleri geri alır. Kaydedilmemiş
-  değişiklik varken başka sayfaya geçmek ya da mali yılı değiştirmek onay ister. [NEEDS CLARIFICATION: tarayıcı sekmesini kapatma/yenilemede de uyarı verilsin mi?] Karne'de çeyrek
+  değişiklik varken başka sayfaya geçmek ya da mali yılı değiştirmek onay ister. Sekmeyi kapatma ya da yenilemede
+  tarayıcının kendi uyarısı çıkar. Karne'de çeyrek
   kartı → (sahip, hedef yoksa) "Hedef gir" bağlantısı → Hedefler.
 - **States:**
   - Hedefler: yükleniyor (iskelet tablo) · yüklenemedi ("Hedefler yüklenemedi", korelasyon kodu,
@@ -101,7 +104,10 @@ metrikleri (B-2), Excel'den hedef aktarımı.
   (tahsilatla gelir); hedef/gerçekleşme grafiği; gelir dışı metrikler (B-2); hedef kopyalama /
   "geçen yıldan aktar"; Excel içe aktarım; mali yıl başlangıcını ya da para birimini değiştirme
   (kurum ayarları ekranı yok); ay kapanışı kilidi (D17); e-posta özeti.
-- **Split:** [NEEDS CLARIFICATION: 14 kabul kriteri ~10 sınırını aşıyor — (a) 0002 aylık hedef + tarihçe + yetki/izolasyon/eşzamanlılık, (b) ayrı spec: elle çeyrek hedefi + Karne kartı (AC-7, AC-8) olarak bölünsün mü, bir arada mı kalsın?]
+- **Split:** önerilen bölme — (a) aylık hedef + tarihçe + yetki/izolasyon/eşzamanlılık, (b) elle
+  çeyrek hedefi + Karne kartı (AC-7, AC-8); bir arada tutuldu — Rumeysa Alkayisn, 2026-12-11: tek
+  kullanıcı yeteneği (hedef koymak); (b) tek başına çok küçük ve bölünürse 0002 Karne'de görünür
+  bir değişiklik üretmez.
 
 ## Acceptance criteria
 - [ ] AC-1 — Demo Kurum A'nın sahibi (Ocak başlangıçlı mali yıl, sabit saat 2026-12-11) yan
@@ -116,10 +122,11 @@ metrikleri (B-2), Excel'den hedef aktarımı.
 - [ ] AC-4 — 0 ve 999.999.999.999 kabul edilir; "4.500.000" ile "4500000" aynı hedefi kaydeder.
   -1, 1.000.000.000.000, "12,5" ve "abc" reddedilir: alanın altında neden yazar ve aynı kayıtta
   girilen geçerli değerler dahil hiçbir değişiklik kaydedilmez. Alanı boşaltıp kaydetmek o ayın
-  hedefini kaldırır; 0 kaydedilen ay "₺0" gösterir ve toplama 0 olarak girer.
+  hedefini kaldırır; 0 kaydedilen ay "₺0" gösterir ve toplama 0 olarak girer. " ₺1.500.000 "
+  1.500.000 olarak kabul edilir; "1.50.000" reddedilir.
 - [ ] AC-5 — Bir kayıtta Kasım 1.500.000 → 1.200.000 ve Aralık (yok) → 1.500.000 yapılınca
   tarihçeye tam iki kayıt eklenir: dönem, eski değer ("hedef yok" dahil), yeni değer, değiştiren
-  kişinin adı ve kurum saat dilimiyle tarih-saat; değeri değişmeyen aylar kayıt üretmez; en yeni
+  kişinin adı ve kurum saat dilimiyle dakikaya kadar tarih-saat ("11.12.2026 15:04"); değeri değişmeyen aylar kayıt üretmez; en yeni
   kayıt en üsttedir; satış, finans ve görüntüleyici aynı tarihçeyi görür.
 - [ ] AC-6 — Aynı ay üç kez değiştirilince tarihçede o ay için üç kayıt, doğru eski→yeni zinciriyle
   sırayla durur. Tarihçe kaydını değiştiren ya da silen hiçbir ekran veya API yolu yoktur; bunu
@@ -148,7 +155,8 @@ metrikleri (B-2), Excel'den hedef aktarımı.
   (düğmeler pasif, "Kaydediliyor…"); sunucu hatasında genel mesaj + korelasyon kodu ve girilen
   değerler kaybolmaz.
 - [ ] AC-13 — Kaydedilmemiş değişiklik varken "Vazgeç" kaydedilmiş değerlere döner; başka menü
-  öğesine geçmek ya da mali yılı değiştirmek onay sorar — onaylanmazsa ekran ve değerler kalır.
+  öğesine geçmek ya da mali yılı değiştirmek onay sorar — onaylanmazsa ekran ve değerler kalır;
+  sekmeyi kapatma/yenileme tarayıcının ayrılma uyarısını tetikler.
 - [ ] AC-14 — Erişilebilirlik ve telefon: her tutar alanının erişilebilir adı dönemi söyler; Tab
   sırası UX'teki gibidir; doğrulama hata özeti duyurulur; axe-core (WCAG 2.1 AA) Hedefler'in
   durumlarında ve Karne kartında 0 ihlal; 44 px altı dokunma hedefi yok; 390 px genişlikte sayfa

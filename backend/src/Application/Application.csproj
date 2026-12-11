@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Domain\Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="NArchitecture.Core.Application" />
+    <PackageReference Include="NArchitecture.Core.CrossCuttingConcerns.Exception" />
+    <PackageReference Include="NArchitecture.Core.Localization.Abstraction" />
+    <PackageReference Include="NArchitecture.Core.Localization.Resource.Yaml.DependencyInjection" />
+    <PackageReference Include="NArchitecture.Core.Mailing" />
+    <PackageReference Include="NArchitecture.Core.Mailing.MailKit" />
+    <PackageReference Include="NArchitecture.Core.Mediator" />
+    <PackageReference Include="NArchitecture.Core.Security.DependencyInjection" />
+    <PackageReference Include="Riok.Mapperly" PrivateAssets="all" ExcludeAssets="runtime" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Services\" />
+    <Folder Include="Services\Repositories" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="Features\**\Resources\Locales\*.*.yaml">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+</Project>

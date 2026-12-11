@@ -1,0 +1,636 @@
+/* Şirket Karnesi — design tokens from the approved mockup (spec 0001, Design reference). */
+:root {
+  --bg: #f1f5f9;
+  --text: #0f172a;
+  --muted: #475569;
+  --border: #e2e8f0;
+  --primary: #2563eb;
+  --primary-dark: #1d4ed8;
+  --sidebar-bg: #0f172a;
+  --sidebar-muted: #94a3b8;
+  --pill-bg: #1e293b;
+  --pill-text: #cbd5e1;
+  --empty-value: #64748b;
+  --danger: #b91c1c;
+  --danger-bg: #fef2f2;
+  --warning: #9a3412;
+  --warning-bg: #fff7ed;
+  --info: #1e40af;
+  --info-bg: #eff6ff;
+  --radius: 12px;
+  --touch: 44px;
+
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  line-height: 1.5;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  overflow-x: hidden;
+}
+
+p,
+h1,
+h2 {
+  margin: 0;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+:focus-visible {
+  outline: 3px solid #60a5fa;
+  outline-offset: 2px;
+}
+
+/* ---------- Buttons ---------- */
+.button {
+  min-height: var(--touch);
+  padding: 0 16px;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.button:disabled {
+  cursor: not-allowed;
+}
+.button--primary {
+  background: var(--primary);
+  color: #fff;
+}
+.button--primary:hover:not(:disabled) {
+  background: var(--primary-dark);
+}
+/* Busy/locked: slate, not a faded blue — white on #64748b is 4.76:1 (VERIFY 1, V-2). */
+.button--primary:disabled {
+  background: #64748b;
+}
+.button--outline:disabled {
+  color: var(--muted);
+}
+.button--ghost:disabled {
+  color: var(--sidebar-muted);
+}
+.button--outline {
+  background: #fff;
+  color: var(--text);
+  border-color: #cbd5e1;
+}
+.button--ghost {
+  background: transparent;
+  color: #fff;
+  border-color: #334155;
+}
+.button--block {
+  width: 100%;
+}
+
+/* ---------- Icons (inline SVG from the mockup, always aria-hidden) ---------- */
+.icon {
+  flex: none;
+  display: block;
+}
+
+/* ---------- Logo ---------- */
+.logo {
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  font-size: 15px;
+}
+.logo__first {
+  color: #fff;
+}
+.logo__second {
+  color: #60a5fa;
+}
+
+/* ---------- Shell ---------- */
+.shell {
+  display: flex;
+  min-height: 100vh;
+}
+.shell__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.content {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sidebar {
+  width: 220px;
+  flex-shrink: 0;
+  background: var(--sidebar-bg);
+  color: #fff;
+  padding: 20px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.sidebar .logo {
+  padding: 0 8px;
+}
+.nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--touch);
+  padding: 0 12px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-size: 14px;
+}
+.nav-item--active {
+  color: #fff;
+}
+.nav-item__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.nav-item--active[aria-current='page'] {
+  background: var(--primary);
+}
+.nav-item--disabled {
+  color: var(--sidebar-muted);
+  cursor: not-allowed;
+}
+.pill {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--pill-bg);
+  color: var(--pill-text);
+}
+.sidebar__footer {
+  margin-top: auto;
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--sidebar-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.topbar {
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.topbar__title {
+  font-weight: 600;
+}
+.topbar__end {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.user__text {
+  text-align: right;
+}
+.user__name {
+  font-weight: 700;
+  font-size: 14px;
+}
+.user__meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+/* GET /api/me failed: small text + "Tekrar dene" in the header. */
+.me-error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.me-error--light .me-error__text {
+  color: var(--danger);
+}
+.me-error--dark .me-error__text {
+  color: #fca5a5;
+}
+.phonebar__notice {
+  flex-basis: 100%;
+}
+.phonebar__notice .me-error {
+  justify-content: space-between;
+}
+/* Shell-level notice under the top bar (e.g. "Çıkış tamamlanamadı"). */
+.shell__notice {
+  margin: 16px 24px 0;
+}
+.avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* ---------- Phone (≤ 640 px; keep in sync with PHONE_QUERY) ---------- */
+.phonebar {
+  background: var(--sidebar-bg);
+  color: #fff;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+}
+.phonebar .logo {
+  flex: 1;
+  text-align: center;
+}
+.avatar--small {
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
+  margin-right: 6px;
+}
+.menu-button {
+  width: var(--touch);
+  height: var(--touch);
+  background: transparent;
+  border: 1px solid transparent;
+  color: #fff;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.mobile-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: var(--sidebar-bg);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.mobile-menu__close {
+  align-self: flex-end;
+  margin: 12px;
+}
+.sidebar--overlay {
+  width: 100%;
+  flex: 1;
+}
+/* Mockup: user on the left, dark-outlined "Çıkış" on the right; the avatar is in the phone bar. */
+.mobile-menu__account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 0 12px;
+  border-top: 1px solid #1e293b;
+  margin-bottom: 8px;
+}
+.mobile-menu__account .avatar {
+  display: none;
+}
+.mobile-menu__account .message {
+  flex-basis: 100%;
+}
+.mobile-menu__account .user__text {
+  text-align: left;
+}
+.mobile-menu__account .user__name {
+  color: #fff;
+}
+.mobile-menu__account .user__meta {
+  color: var(--pill-text);
+}
+
+@media (max-width: 640px) {
+  .sidebar--desktop {
+    display: none;
+  }
+  .content {
+    padding: 16px;
+  }
+  .shell__notice {
+    margin: 16px 16px 0;
+  }
+}
+
+/* ---------- Karne ---------- */
+.page-title {
+  font-size: 22px;
+  font-weight: 700;
+}
+.page-subtitle {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: -12px;
+}
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (max-width: 1024px) {
+  .card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.page-subtitle__period {
+  display: none;
+}
+@media (max-width: 640px) {
+  .card-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .page-subtitle__period {
+    display: inline;
+  }
+  /* Mockup "Karne — telefon": title and empty text on the left, the value on the right. */
+  .card:not(.card--skeleton, .card--error) {
+    min-height: 0;
+    padding: 14px 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'title value'
+      'empty value';
+    align-items: center;
+    gap: 4px 12px;
+  }
+  .card:not(.card--skeleton, .card--error) .card__title {
+    grid-area: title;
+  }
+  .card:not(.card--skeleton, .card--error) .card__value {
+    grid-area: value;
+    font-size: 22px;
+  }
+  .card:not(.card--skeleton, .card--error) .card__empty {
+    grid-area: empty;
+  }
+  .chart-empty {
+    min-height: 0;
+    padding: 20px 16px;
+  }
+  .chart-empty__icon {
+    display: none;
+  }
+}
+.card,
+.panel {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+.card {
+  min-height: 132px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.card__title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.card__value {
+  font-size: 28px;
+  font-weight: 700;
+}
+.card__value--empty {
+  color: var(--empty-value);
+}
+.card__empty {
+  font-size: 13px;
+  color: var(--muted);
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.chart-empty {
+  border: 2px dashed #cbd5e1;
+  border-radius: 8px;
+  min-height: 200px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+}
+.chart-empty__title {
+  font-weight: 600;
+}
+.chart-empty__text {
+  color: var(--muted);
+  font-size: 14px;
+  max-width: 48ch;
+}
+.karne-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.skeleton {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: #e2e8f0;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+.skeleton--short {
+  width: 50%;
+}
+.skeleton--value {
+  height: 28px;
+  width: 35%;
+}
+.skeleton--block {
+  height: 200px;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+.card--error {
+  border-color: #fca5a5;
+  min-height: 0;
+  align-items: center;
+  text-align: center;
+  padding: 32px 24px;
+}
+.error-title {
+  font-size: 16px;
+  color: var(--danger);
+}
+.card--error .button {
+  margin-top: 8px;
+}
+.card--error .icon {
+  color: var(--danger);
+}
+.chart-empty__icon {
+  color: var(--empty-value);
+}
+.correlation-id {
+  font-family: ui-monospace, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Giriş ---------- */
+.login-page {
+  min-height: 100vh;
+  background: var(--sidebar-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 24px 16px;
+}
+.login-page .logo {
+  font-size: 20px;
+}
+.login-card {
+  background: #fff;
+  border-radius: 16px;
+  width: 100%;
+  max-width: 400px;
+  padding: 32px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.login-card__title {
+  font-size: 22px;
+}
+.login-card__subtitle,
+.login-card__footnote {
+  color: var(--muted);
+  font-size: 14px;
+}
+.login-card__footnote {
+  text-align: center;
+}
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.field__label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.field__input {
+  min-height: var(--touch);
+  padding: 0 12px;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  font: inherit;
+}
+.message {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  border: 1px solid;
+}
+.message .icon {
+  margin-top: 3px;
+}
+.message--error {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: #fca5a5;
+}
+.message--warning {
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-color: #fdba74;
+}
+.message--info {
+  color: var(--info);
+  background: var(--info-bg);
+  border-color: #93c5fd;
+}
+
+.session-pending {
+  min-height: 100vh;
+}
+
+/* ---------- Motion off: user preference and deterministic mode ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+html[data-motion='off'] *,
+html[data-motion='off'] *::before,
+html[data-motion='off'] *::after {
+  animation: none !important;
+  transition: none !important;
+}

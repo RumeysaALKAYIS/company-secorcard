@@ -1,0 +1,3 @@
+InvalidCredentials: "E-posta veya parola hatalı."
+LoginLocked: "Çok fazla başarısız giriş denemesi. Lütfen 15 dakika sonra tekrar deneyin."
+SessionExpired: "Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın."

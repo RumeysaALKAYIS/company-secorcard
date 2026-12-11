@@ -19,3 +19,13 @@ Thumbs.db
 extensions/vscode/node_modules/
 extensions/vscode/out/
 extensions/vscode/*.vsix
+
+# .NET / frontend build output (spec 0001)
+bin/
+obj/
+TestResults/
+*.user
+.vs/
+node_modules/
+dist/
+.claude/worktrees/

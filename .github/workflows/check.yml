@@ -19,10 +19,28 @@ jobs:
 
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:   # integration-tests (full profile); each run creates/drops secorcard_test_<runId>
+        image: postgres:18
+        env:
+          POSTGRES_USER: secorcard
+          POSTGRES_PASSWORD: secorcard-ci   # CI-only throwaway service, not a secret
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U secorcard" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      SECORCARD_TEST_PG: postgresql://secorcard:secorcard-ci@localhost:5432/postgres
+      TZ: Europe/Istanbul
     steps:
       - uses: actions/checkout@v4
-      # The bootstrap workflow may add toolchain setup steps here (e.g. setup-java, setup-node)
-      # to match the commands it writes into scripts/check.conf.
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json   # SDK 10 + Microsoft.Testing.Platform (plan 0001)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: PostgreSQL client (pg_isready for the requires line)
+        run: sudo apt-get update -q && sudo apt-get install -y -q postgresql-client
       # --fast is for the inner loop only; CI always runs the full contract (docs/testing.md).
       - name: Verification contract
         run: |

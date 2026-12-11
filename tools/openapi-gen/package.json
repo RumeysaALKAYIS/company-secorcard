@@ -1,0 +1,13 @@
+{
+  "name": "secorcard-openapi-gen",
+  "private": true,
+  "description": "Generates frontend/src/api/schema.d.ts from backend OpenAPI (plan 0001 step 5, amendment A-4). Isolated so frontend can stay on TypeScript 6.",
+  "type": "module",
+  "scripts": {
+    "gen": "openapi-typescript ../../frontend/openapi.json -o ../../frontend/src/api/schema.d.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

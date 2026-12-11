@@ -1,0 +1,3 @@
+InvalidCredentials: "Invalid email or password."
+LoginLocked: "Too many failed login attempts. Please try again in 15 minutes."
+SessionExpired: "Your session has expired. Please sign in again."

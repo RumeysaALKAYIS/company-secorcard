@@ -66,6 +66,7 @@ Bearer başlığı olsa bile; 403 yalnız eksik operation claim içindir. Eşlem
 | `Scorecard.Read` | ✔ | ✔ | ✔ | ✔ | Karne ve tüm listeleri okuma |
 | `Customers.Read` | ✔ | ✔ | ✔ | ✔ | Karne ve tüm listeleri okuma |
 | `Customers.Write` (ekle, düzenle, sil) | ✔ | ✔ | ✔ | — | Müşteri ekle/düzenle (silme düzenleme sayılır) |
+| `Targets.Write` (ay ve elle çeyrek hedefi koy, değiştir, kaldır) | ✔ | — | — | — | Hedef koy/değiştir (spec 0003); hedefleri okumak `Scorecard.Read` ile |
 
 `GET /api/me` yalnız oturum ister (claim gerektirmez). Access token ayrıca `org` claim'inde kurum
 kimliğini taşır; `ICurrentTenant` kurumu yalnız buradan okur. Yeni bir özellik kendi claim'ini bu

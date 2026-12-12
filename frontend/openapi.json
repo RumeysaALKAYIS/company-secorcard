@@ -494,6 +494,113 @@
           }
         ]
       }
+    },
+    "/api/targets/{fiscalYear}": {
+      "get": {
+        "tags": [
+          "Targets"
+        ],
+        "parameters": [
+          {
+            "name": "fiscalYear",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetYearResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetYearResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetYearResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Targets"
+        ],
+        "parameters": [
+          {
+            "name": "fiscalYear",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTargetsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTargetsRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTargetsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetYearResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetYearResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetYearResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -677,6 +784,23 @@
         },
         "additionalProperties": false
       },
+      "MonthTargetRequest": {
+        "required": [
+          "period"
+        ],
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "MonthlyTargetPoint": {
         "required": [
           "period"
@@ -738,6 +862,39 @@
             "type": "number",
             "format": "double",
             "nullable": true
+          },
+          "monthSum": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "manual": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "difference": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "QuarterTargetRequest": {
+        "required": [
+          "quarter"
+        ],
+        "type": "object",
+        "properties": {
+          "quarter": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -755,6 +912,31 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SaveTargetsRequest": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthTargetRequest"
+            },
+            "nullable": true
+          },
+          "quarters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuarterTargetRequest"
+            },
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -800,6 +982,166 @@
           }
         },
         "additionalProperties": false
+      },
+      "TargetChangeItem": {
+        "required": [
+          "changedAt",
+          "changedByName"
+        ],
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "nullable": true
+          },
+          "quarter": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "oldAmount": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "newAmount": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "changedByName": {
+            "type": "string"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TargetMonthItem": {
+        "required": [
+          "period",
+          "quarter"
+        ],
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string"
+          },
+          "quarter": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "TargetQuarterItem": {
+        "required": [
+          "label",
+          "quarter"
+        ],
+        "type": "object",
+        "properties": {
+          "quarter": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "label": {
+            "type": "string"
+          },
+          "monthSum": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "manual": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "effective": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "difference": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "TargetYearResponse": {
+        "required": [
+          "currency",
+          "fiscalYear",
+          "fiscalYearStartMonth",
+          "history",
+          "months",
+          "quarters",
+          "selectableYears",
+          "timeZoneId",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "fiscalYear": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fiscalYearStartMonth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "timeZoneId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "selectableYears": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TargetMonthItem"
+            }
+          },
+          "quarters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TargetQuarterItem"
+            }
+          },
+          "yearTotal": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TargetChangeItem"
+            }
+          }
+        },
+        "additionalProperties": false
       }
     },
     "securitySchemes": {
@@ -823,6 +1165,9 @@
     },
     {
       "name": "Scorecard"
+    },
+    {
+      "name": "Targets"
     }
   ]
 }

@@ -389,6 +389,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/targets/{fiscalYear}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    fiscalYear: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["TargetYearResponse"];
+                        "application/json": components["schemas"]["TargetYearResponse"];
+                        "text/json": components["schemas"]["TargetYearResponse"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    fiscalYear: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SaveTargetsRequest"];
+                    "text/json": components["schemas"]["SaveTargetsRequest"];
+                    "application/*+json": components["schemas"]["SaveTargetsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["TargetYearResponse"];
+                        "application/json": components["schemas"]["TargetYearResponse"];
+                        "text/json": components["schemas"]["TargetYearResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -444,6 +512,11 @@ export interface components {
             organizationName: string;
             periodLabel: string;
         };
+        MonthTargetRequest: {
+            period: string;
+            /** Format: double */
+            amount?: number | null;
+        };
         MonthlyTargetPoint: {
             period: string;
             /** Format: double */
@@ -466,11 +539,29 @@ export interface components {
             target?: number | null;
             /** Format: double */
             actual?: number | null;
+            /** Format: double */
+            monthSum?: number | null;
+            /** Format: double */
+            manual?: number | null;
+            /** Format: double */
+            difference?: number | null;
+        };
+        QuarterTargetRequest: {
+            /** Format: int32 */
+            quarter: number;
+            /** Format: double */
+            amount?: number | null;
         };
         RefreshedHttpResponse: {
             accessToken: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        SaveTargetsRequest: {
+            /** Format: int32 */
+            version?: number | null;
+            months?: components["schemas"]["MonthTargetRequest"][] | null;
+            quarters?: components["schemas"]["QuarterTargetRequest"][] | null;
         };
         ScorecardSummaryResponse: {
             periodLabel: string;
@@ -483,6 +574,54 @@ export interface components {
             /** Format: double */
             overdueCollections?: number | null;
             monthlyTrend: components["schemas"]["MonthlyTargetPoint"][];
+        };
+        TargetChangeItem: {
+            period?: string | null;
+            /** Format: int32 */
+            quarter?: number | null;
+            /** Format: double */
+            oldAmount?: number | null;
+            /** Format: double */
+            newAmount?: number | null;
+            changedByName: string;
+            /** Format: date-time */
+            changedAt: string;
+        };
+        TargetMonthItem: {
+            period: string;
+            /** Format: int32 */
+            quarter: number;
+            /** Format: double */
+            amount?: number | null;
+        };
+        TargetQuarterItem: {
+            /** Format: int32 */
+            quarter: number;
+            label: string;
+            /** Format: double */
+            monthSum?: number | null;
+            /** Format: double */
+            manual?: number | null;
+            /** Format: double */
+            effective?: number | null;
+            /** Format: double */
+            difference?: number | null;
+        };
+        TargetYearResponse: {
+            /** Format: int32 */
+            fiscalYear: number;
+            /** Format: int32 */
+            fiscalYearStartMonth: number;
+            currency: string;
+            timeZoneId: string;
+            /** Format: int32 */
+            version: number;
+            selectableYears: number[];
+            months: components["schemas"]["TargetMonthItem"][];
+            quarters: components["schemas"]["TargetQuarterItem"][];
+            /** Format: double */
+            yearTotal?: number | null;
+            history: components["schemas"]["TargetChangeItem"][];
         };
     };
     responses: never;

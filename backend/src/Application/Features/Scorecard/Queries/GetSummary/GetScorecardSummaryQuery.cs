@@ -95,9 +95,9 @@ public sealed record ScorecardSummaryResponse(
 public sealed record QuarterTargetCard(
     decimal? Target,
     decimal? Actual,
-    decimal? MonthSum = null,
-    decimal? Manual = null,
-    decimal? Difference = null
+    decimal? MonthSum,
+    decimal? Manual,
+    decimal? Difference
 );
 
 /// <summary>"Aylık hedef vs gerçekleşme — son 6 ay"; Period is YYYY-MM.</summary>

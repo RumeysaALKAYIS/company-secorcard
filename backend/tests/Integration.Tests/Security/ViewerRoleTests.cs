@@ -54,9 +54,9 @@ public class ViewerRoleTests : IClassFixture<ApiFactory>
         JsonObject problem = await response.ReadJsonAsync();
         Assert.Equal("forbidden", problem["code"]?.GetValue<string>());
         Assert.NotNull(problem["correlationId"]);
-        JsonArray customers = (await (await _client.GetAsync("/api/customers?PageIndex=0&PageSize=50", ownerToken)).ReadJsonAsync())[
-            "items"
-        ]!.AsArray();
+        JsonArray customers = (
+            await (await _client.GetAsync("/api/customers?PageIndex=0&PageSize=50", ownerToken)).ReadJsonAsync()
+        )["items"]!.AsArray();
         JsonNode? only = Assert.Single(customers);
         Assert.Equal(id.ToString(), only?["id"]?.GetValue<string>());
     }

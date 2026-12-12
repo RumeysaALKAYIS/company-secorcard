@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Domain.Entities;
 using Integration.Tests.Infrastructure;
 
 namespace Integration.Tests.Scorecard;
@@ -35,5 +36,22 @@ public class ScorecardSummaryTests : IClassFixture<ApiFactory>
         Assert.Null(summary["monthNet"]);
         Assert.Null(summary["overdueCollections"]);
         Assert.Empty(summary["monthlyTrend"]!.AsArray());
+    }
+
+    /// <summary>Every role reads the Karne summary (0001/AC-11; spec 0003 PB-2).</summary>
+    [Theory]
+    [InlineData(UserRole.Owner)]
+    [InlineData(UserRole.Sales)]
+    [InlineData(UserRole.Finance)]
+    [InlineData(UserRole.Viewer)]
+    public async Task EveryRole_ReadsTheSummary(UserRole role)
+    {
+        TestUser user = await _factory.CreateOrganizationWithUserAsync(role);
+        string token = (await _client.LoginAsync(user)).AccessToken!;
+
+        HttpResponseMessage response = await _client.GetAsync("/api/scorecard/summary", token);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("2026 Q4", (await response.ReadJsonAsync())["periodLabel"]?.GetValue<string>());
     }
 }

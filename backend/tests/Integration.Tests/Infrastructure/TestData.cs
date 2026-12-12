@@ -1,7 +1,12 @@
+using Application.Services.Repositories;
 using Application.Services.Security;
+using Application.Services.Tenancy;
 using Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Persistence.Contexts;
+using Persistence.Repositories;
 
 namespace Integration.Tests.Infrastructure;
 
@@ -16,7 +21,11 @@ public static class TestData
 
     public static string UniqueEmail(string prefix = "user") => $"{prefix}-{Guid.NewGuid():N}@test.local";
 
-    public static async Task<TestOrganization> CreateOrganizationAsync(this ApiFactory factory, string? name = null)
+    public static async Task<TestOrganization> CreateOrganizationAsync(
+        this ApiFactory factory,
+        string? name = null,
+        int fiscalYearStartMonth = 1
+    )
     {
         using IServiceScope scope = factory.Services.CreateScope();
         BaseDbContext context = scope.ServiceProvider.GetRequiredService<BaseDbContext>();
@@ -26,6 +35,7 @@ public static class TestData
         {
             Id = Guid.CreateVersion7(clock.GetUtcNow()),
             Name = name ?? $"Kurum {Guid.NewGuid():N}"[..20],
+            FiscalYearStartMonth = fiscalYearStartMonth,
             CreatedDate = clock.GetUtcNow().UtcDateTime,
         };
         context.Organizations.Add(organization);
@@ -69,5 +79,25 @@ public static class TestData
     {
         TestOrganization organization = await factory.CreateOrganizationAsync();
         return await factory.CreateUserAsync(organization, role);
+    }
+
+    /// <summary>
+    /// A targets store bound to <paramref name="organizationId"/>, as a request of that organization
+    /// would get it — for tests below the API (dispose the context).
+    /// </summary>
+    public static (BaseDbContext Context, ITargetYearStore Store) CreateTargetStore(this ApiFactory factory, Guid organizationId)
+    {
+        string connectionString = factory.Services.GetRequiredService<IConfiguration>().GetConnectionString("BaseDb")!;
+        DbContextOptions<BaseDbContext> options = new DbContextOptionsBuilder<BaseDbContext>()
+            .UseNpgsql(connectionString)
+            .Options;
+        BaseDbContext context = new(options, new FixedTenant(organizationId));
+        return (context, new TargetYearStore(context, factory.Clock));
+    }
+
+    private sealed class FixedTenant(Guid organizationId) : ICurrentTenant
+    {
+        public Guid? OrganizationId => organizationId;
+        public Guid? UserId => null;
     }
 }

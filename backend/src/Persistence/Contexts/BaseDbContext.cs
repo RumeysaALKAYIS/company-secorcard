@@ -18,6 +18,9 @@ public class BaseDbContext : DbContext
     public DbSet<Organization> Organizations { get; set; }
     public DbSet<LoginAttempt> LoginAttempts { get; set; }
     public DbSet<Customer> Customers { get; set; }
+    public DbSet<Target> Targets { get; set; }
+    public DbSet<TargetYear> TargetYears { get; set; }
+    public DbSet<TargetChange> TargetChanges { get; set; }
 
     public BaseDbContext(DbContextOptions<BaseDbContext> dbContextOptions, ICurrentTenant currentTenant)
         : base(dbContextOptions)
@@ -70,6 +73,11 @@ public class BaseDbContext : DbContext
     /// </summary>
     private void guardTenantWrites()
     {
+        // D9, D10: the target history is append-only (the database trigger is the second line).
+        foreach (EntityEntry<TargetChange> change in ChangeTracker.Entries<TargetChange>())
+            if (change.State is EntityState.Modified or EntityState.Deleted)
+                throw new InvalidOperationException("A target history record can never be changed or deleted.");
+
         Guid? currentOrganizationId = _currentTenant.OrganizationId;
         foreach (EntityEntry<ITenantEntity> entry in ChangeTracker.Entries<ITenantEntity>())
         {

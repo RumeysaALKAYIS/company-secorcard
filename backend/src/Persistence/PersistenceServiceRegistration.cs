@@ -34,6 +34,7 @@ public static class PersistenceServiceRegistration
         services.AddScoped<ILoginAttemptRepository, LoginAttemptRepository>();
         services.AddScoped<IOrganizationRepository, OrganizationRepository>();
         services.AddScoped<ICustomerRepository, CustomerRepository>();
+        services.AddScoped<ITargetYearStore, TargetYearStore>();
 
         services.AddScoped<DevelopmentSeeder>();
 

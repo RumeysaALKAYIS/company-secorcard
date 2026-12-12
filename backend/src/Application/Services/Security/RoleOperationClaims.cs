@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using Application.Features.Customers.Constants;
 using Application.Features.Scorecard.Constants;
+using Application.Features.Targets.Constants;
 using Domain.Entities;
 using NArchitecture.Core.Security.Entities;
 
@@ -18,7 +19,7 @@ public static class RoleOperationClaims
 
     private static readonly FrozenDictionary<UserRole, string[]> _claimsByRole = new Dictionary<UserRole, string[]>
     {
-        [UserRole.Owner] = [.. _readAll, CustomersOperationClaims.Write],
+        [UserRole.Owner] = [.. _readAll, CustomersOperationClaims.Write, TargetsOperationClaims.Write],
         [UserRole.Sales] = [.. _readAll, CustomersOperationClaims.Write],
         [UserRole.Finance] = [.. _readAll, CustomersOperationClaims.Write],
         [UserRole.Viewer] = [.. _readAll],

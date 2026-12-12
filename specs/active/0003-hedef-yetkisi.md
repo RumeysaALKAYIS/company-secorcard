@@ -1,6 +1,6 @@
 # Spec 0003 — Hedef yazma yetkisi: `Targets.Write` yalnız sahipte (mini)
 
-- Status: Draft
+- Status: Approved
 - Mode: lite
 - Plan: `specs/plans/0003-plan.md`
 - Self-critique: done

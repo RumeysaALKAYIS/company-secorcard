@@ -104,6 +104,11 @@ Ekranda ve belgede Türkçe terim; kodda (sınıf, tablo, alan) İngilizce karş
 - **Değiştirilemez kayıtlar** (D3, D9 tarihçesi, D10) — denetim izinin güvenilirliği.
 - **Kimlik ve yetki** (roller, D13, `docs/security.md`) — yetki matrisi bir izin listesidir.
 
+Hassas alana dokunan spec'te clarify kapısı lite'ta da sorulur; her kapı insanda kalır
+(`Approvals: auto` uygulanmaz — bu projede triyaj için istisna: `docs/process.md` P2); yalnız
+belge değiştirmeyen her düzeltme turu yeniden review edilir; her kriter bir bilinçli kırmayla
+kırmızıya döndürülür.
+
 ## Open questions (deferred)
 
 Fiyatlama, ek hedef metrikleri (yeni iş sayısı, marj, tahsilat oranı) ve KDV dahil (brüt)

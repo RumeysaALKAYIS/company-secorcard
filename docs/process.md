@@ -1,7 +1,7 @@
 # Process — proje süreç özelleştirmeleri
 
 > Bu proje için ANEW akışına eklenen veya ANEW'den sapan kurallar. Karar: **ADR-0002**
-> (2026-12-06, insan kararı). Burada yazan, `workflows/` ve `.claude/commands/` içindeki genel
+> (2026-12-06, insan kararı); `Approvals: auto` ile birlikte çalışması: **ADR-0003** (2026-12-12). Burada yazan, `workflows/` ve `.claude/commands/` içindeki genel
 > metinle çeliştiğinde **bu dosya geçerlidir**; diğer her konuda ANEW aynen geçerlidir.
 
 ## P1 — Mockup (UI içeren her spec)
@@ -19,8 +19,15 @@
    (`docs/testing.md`).
 
 ## P2 — Bulgu triyajı ajana devredilmiştir
-ANEW'in "bulgu triyajı insan onayıdır" kuralı bu projede **insan kararıyla devredilmiştir**
-(değişmez kural 6'nın "insan karar verir" kısmı, bu kalıcı karar olarak yerine getirilir).
+`AGENTS.md` `**Approvals: auto**` taşır (ANEW-0013). Kapsam (ADR-0003):
+
+- **Hassas alana dokunmayan spec:** ANEW'in kuralı aynen geçerlidir — plan onayı bağımsız plan
+  kontrolüyle (`## Plan check`, `./scripts/gate approve-plan NNNN --auto`), triyaj reviewer'ın
+  önerisiyle `./scripts/gate triage NNNN --review|--verify --auto`. Aşağıdaki 1–5 uygulanmaz.
+- **Hassas alandaki spec** (`docs/domain.md`): ANEW bu spec'te her kapıyı insana verir; bu
+  projede **triyaj** aşağıdaki 1–5'e göre ajandadır (değişmez kural 6'daki onay, bu kalıcı insan
+  kararıyla verilir). `scripts/gate --auto` burada reddeder ve `scripts/status` triyaj için
+  "human" gösterir; ajan kararı elle yazar. **Kritik bulgu içeren tur insana gelir.**
 
 1. **High ve medium** bulgular: ajan reviewer'ın önerisini (veya en uygun seçeneği) seçer, triyajı
    kendisi yapar ve düzeltmeyi **insan onayı beklemeden** uygular. Ajan, bir bulguyu gerekçesini
@@ -32,7 +39,8 @@ ANEW'in "bulgu triyajı insan onayıdır" kuralı bu projede **insan kararıyla 
    üretici ≠ doğrulayıcı kuralı aynen geçerli). R-06 (3. turdan sonra) geçerlidir.
 4. Her otomatik triyaj kararı planın `## Triage` bölümüne yazılır: bulgu, karar
    (real/noise/defer), gerekçe, `Triaged by: agent (ADR-0002)`.
-5. **İnsan kapıları:** spec onayı (mockup dahil), plan onayı ve **SHIP** insanda kalır. SHIP
+5. **İnsan kapıları:** spec onayı (mockup dahil), plan onayı, **SHIP** ve Kritik bulgu içeren
+   triyaj turu insanda kalır. SHIP
    kapısında otomatik triyaj kararlarının özeti (özellikle noise ve defer olanlar) gösterilir.
 
 ## P3 — Paralel koşular (worktree)

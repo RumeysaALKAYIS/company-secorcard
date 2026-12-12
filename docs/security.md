@@ -68,6 +68,9 @@ Bearer başlığı olsa bile; 403 yalnız eksik operation claim içindir. Eşlem
 | `Customers.Write` (ekle, düzenle, sil) | ✔ | ✔ | ✔ | — | Müşteri ekle/düzenle (silme düzenleme sayılır) |
 | `Targets.Write` (ay ve elle çeyrek hedefi koy, değiştir, kaldır) | ✔ | — | — | — | Hedef koy/değiştir (spec 0003); hedefleri okumak `Scorecard.Read` ile |
 
+Hedef uçları (spec 0002): `GET /api/targets/{mali yıl}` → `Scorecard.Read`; `PUT /api/targets/{mali yıl}`
+→ `Targets.Write`. Tarihçe kaydını değiştiren ya da silen uç yoktur (D9, D10).
+
 `GET /api/me` yalnız oturum ister (claim gerektirmez). Access token ayrıca `org` claim'inde kurum
 kimliğini taşır; `ICurrentTenant` kurumu yalnız buradan okur. Yeni bir özellik kendi claim'ini bu
 tabloya ve `RoleOperationClaims`'e aynı değişiklikte ekler.

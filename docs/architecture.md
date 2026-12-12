@@ -106,6 +106,20 @@ nArchitecture'ın `NArchitecture.Core.Security.Entities` temel tiplerinden türe
 - Entegrasyon testleri veritabanını kendileri oluşturup migrate eder (`TestDatabase`); açılıştaki
   davranış `MigrationsOnStartupTests` ve `DevelopmentSeederTests` ile kanıtlanır.
 
+## Hedefler (spec 0002)
+
+- Tablolar: `Targets` (ay ya da elle çeyrek hedefi; tutar boşsa "hedef yok", satır silinmez),
+  `TargetYears` (kurum + mali yıl başına sürüm), `TargetChanges` (tarihçe). Üçü de `ITenantEntity`.
+- **Salt ekleme tarihçe (D9, D10):** `ITargetYearStore`'da güncelleme/silme yöntemi yoktur
+  (`Architecture.Tests/AppendOnlyTests`); `BaseDbContext` değişmiş ya da silinmiş bir `TargetChange`'i
+  kaydetmez; `Targets` migration'ı `TargetChanges` üzerinde UPDATE, DELETE ve TRUNCATE'i reddeden
+  tetikleyici kurar (`restrict_violation`). Tablo boşaltma ya da düzeltme gerekirse bu bir spec'tir.
+- **Eşzamanlılık (R7):** kayıt, yüklendiği sürümle gelir; sürüm koşullu `ExecuteUpdateAsync` ile
+  (`WHERE Version = @beklenen`) tek işlemde artırılır, tutmazsa 409. Yılın ilk kaydındaki yarışı
+  `(OrganizationId, FiscalYear)` benzersiz indeksi yakalar.
+- Toplamlar, geçerli hedef ve fark yalnız backend'de hesaplanır (`TargetRules`); Karne çeyrek kartı
+  aynı kuralı kullanır.
+
 ## Deliberately out of scope
 
 - Mikroservis, mesaj kuyruğu, olay kaynağı (event sourcing) — EventLog bir denetim kaydıdır,

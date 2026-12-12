@@ -92,13 +92,7 @@ public sealed record ScorecardSummaryResponse(
 /// Hero card 1: the quarter's effective target → collected so far (spec 0002 R8). <see cref="Difference"/>
 /// = manual − month sum, only when both are set and differ.
 /// </summary>
-public sealed record QuarterTargetCard(
-    decimal? Target,
-    decimal? Actual,
-    decimal? MonthSum,
-    decimal? Manual,
-    decimal? Difference
-);
+public sealed record QuarterTargetCard(decimal? Target, decimal? Actual, decimal? MonthSum, decimal? Manual, decimal? Difference);
 
 /// <summary>"Aylık hedef vs gerçekleşme — son 6 ay"; Period is YYYY-MM.</summary>
 public sealed record MonthlyTargetPoint(string Period, decimal? Target, decimal? Actual);

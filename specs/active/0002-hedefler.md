@@ -1,9 +1,12 @@
 # Spec 0002 — Hedefler: aylık hedef girişi, tarihçe ve Karne'de çeyrek hedefi
 
-- Status: Approved
+- Status: Draft
 - Mode: lite
 - Plan: `specs/plans/0002-plan.md`
 - Self-critique: done
+- Supersedes: 0001/AC-7 — yan menüde "Hedefler" artık "yakında" değil, Hedefler ekranına giden
+  bağlantıdır; Teklif Hattı, İşler ve Gelir, Giderler "yakında" kalır (R-10 kararı, Rumeysa Alkayisn,
+  2026-12-12)
 
 ## Intent
 Şirket sahibi (GM), mali yılın her ayı için tahsil edilen gelir hedefini Hedefler ekranında girer;
@@ -96,8 +99,10 @@ metrikleri (B-2), Excel'den hedef aktarımı.
 - **Sensitive area: Para hesapları** (D9 toplamları, Karne çeyrek hedefi) — `docs/domain.md`.
 - **Sensitive area: Değiştirilemez kayıtlar** (D9 tarihçesi, D10) — `docs/domain.md`.
 - **Sensitive area: Kimlik ve yetki** (yalnız sahip yazar, D13) ve **Kurum izolasyonu** (D12).
-- Yeni operation claim'ler `docs/security.md` tablosuna ve `RoleOperationClaims`'e aynı
-  değişiklikte eklenir.
+- **Önkoşul: spec 0003** (`Targets.Write` yalnız sahipte) yayınlanmış olmalı — rol → yetki
+  eşlemesi hassas bir izin listesidir ve öğe eklemek kendi mini-spec'ini ister (`docs/testing.md`,
+  Lists that grow; R-10 kararı, Rumeysa Alkayisn, 2026-12-12). Okuma, mevcut `Scorecard.Read` ile
+  yapılır ("Karne ve tüm listeleri okuma"); yeni okuma yetkisi eklenmez.
 - Ölçek: kurum başına mali yıl başına en çok 12 ay + 4 çeyrek hedefi; tarihçe sayfalamasız
   gösterilir (seçili mali yılın tüm kayıtları).
 - **Out of scope:** gerçekleşme ve tahsilat (0003 sonrası); geçen yılın gerçekleşmesi sütunu

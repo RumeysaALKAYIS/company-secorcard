@@ -68,3 +68,10 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
   OFL-1.1 — yeni paket, insan onayı); Google Fonts'tan yükleme KVKK ve CSP açısından önerilmez —
   Deferred by: agent (ADR-0002), 2026-12-06, yeni bağımlılık insan onayı ister; spec piksel
   birebirliğini bağlayıcı saymaz
+- **B-12** — Kullanıcı ve rol yönetimi ekranı: sahip kurumuna kullanıcı ekler, rol atar (sahip /
+  satış / finans / görüntüleyici); rollerin yetkileri kodda sabit kalır (`docs/security.md` izin
+  listesi) — Source: spec 0002 PLAN, R-10 görüşmesi, 2026-12-12 — Severity: medium (pilot için
+  gerekli: bugün kullanıcılar yalnız demo verisiyle oluşur) — Recommendation: matristeki
+  "Kullanıcı ve kurum ayarları" satırı için ayrı bir spec; 0002 Hedefler'den sonra, pilottan önce.
+  Yetkileri ekrandan düzenleme (izin listesini çalışma anına taşımak) önerilmedi — Deferred by:
+  Rumeysa Alkayisn, 2026-12-12, ayrı spec olarak sıraya alındı

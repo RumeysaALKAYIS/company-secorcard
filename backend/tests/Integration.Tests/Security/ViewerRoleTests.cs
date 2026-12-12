@@ -39,9 +39,9 @@ public class ViewerRoleTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Viewer_CreateCustomer_Gets403()
+    public async Task Viewer_CreateCustomer_Gets403_AndCreatesNothing()
     {
-        (_, string viewerToken, _) = await arrangeAsync();
+        (string ownerToken, string viewerToken, Guid id) = await arrangeAsync();
 
         HttpResponseMessage response = await _client.SendAsync(
             HttpMethod.Post,
@@ -54,6 +54,11 @@ public class ViewerRoleTests : IClassFixture<ApiFactory>
         JsonObject problem = await response.ReadJsonAsync();
         Assert.Equal("forbidden", problem["code"]?.GetValue<string>());
         Assert.NotNull(problem["correlationId"]);
+        JsonArray customers = (
+            await (await _client.GetAsync("/api/customers?PageIndex=0&PageSize=50", ownerToken)).ReadJsonAsync()
+        )["items"]!.AsArray();
+        JsonNode? only = Assert.Single(customers);
+        Assert.Equal(id.ToString(), only?["id"]?.GetValue<string>());
     }
 
     [Fact]

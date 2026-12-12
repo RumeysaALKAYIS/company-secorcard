@@ -1,6 +1,6 @@
 # Spec 0002 — Hedefler: aylık hedef girişi, tarihçe ve Karne'de çeyrek hedefi
 
-- Status: Draft
+- Status: Approved
 - Mode: lite
 - Plan: `specs/plans/0002-plan.md`
 - Self-critique: done

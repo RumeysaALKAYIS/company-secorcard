@@ -1,6 +1,6 @@
 # Spec 0003 — Hedef yazma yetkisi: `Targets.Write` yalnız sahipte (mini)
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0003-plan.md`
 - Self-critique: done
@@ -17,18 +17,18 @@
 `Scorecard.Read` ("Karne ve tüm listeleri okuma") ile olur; yeni okuma yetkisi eklenmez.
 
 ## Changed behavior
-- [ ] CB-1 — Sahip rolüyle giriş yapan kullanıcının erişim anahtarı (access token) `Targets.Write`
+- [x] CB-1 — Sahip rolüyle giriş yapan kullanıcının erişim anahtarı (access token) `Targets.Write`
   yetkisini taşır; sahibin yetki listesi birebir `Customers.Read`, `Customers.Write`,
   `Scorecard.Read`, `Targets.Write`'tır.
-- [ ] CB-2 — `docs/security.md` "Rol → operation claim eşlemesi" tablosunda `Targets.Write` satırı
+- [x] CB-2 — `docs/security.md` "Rol → operation claim eşlemesi" tablosunda `Targets.Write` satırı
   vardır (sahip ✔; satış, finans, görüntüleyici —) ve "Hedef koy/değiştir" matris satırına eşlenir.
 
 ## Preserved behavior
-- [ ] PB-1 — Satış, finans ve görüntüleyicinin yetki listeleri birebir bugünkü gibidir (satış ve
+- [x] PB-1 — Satış, finans ve görüntüleyicinin yetki listeleri birebir bugünkü gibidir (satış ve
   finans: `Customers.Read`, `Customers.Write`, `Scorecard.Read`; görüntüleyici: `Customers.Read`,
   `Scorecard.Read`); erişim anahtarlarında `Targets.Write` yoktur; görüntüleyici hiçbir yazma
   yetkisi taşımaz (D13).
-- [ ] PB-2 — Mevcut uçların yetki davranışı aynıdır: görüntüleyici müşteri ekleyemez (403, kayıt
+- [x] PB-2 — Mevcut uçların yetki davranışı aynıdır: görüntüleyici müşteri ekleyemez (403, kayıt
   oluşmaz — 0001/AC-11), her rol Karne özetini okur, oturumsuz istek 401 alır (0001/AC-6).
 
 ## Out of scope
@@ -39,10 +39,10 @@
   ekleniyor.
 
 ## Definition of Done
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Criterion ↔ evidence table complete for CB-* **and** PB-* (UI: before/after screenshots, agent-captured, judged at SHIP)
-- [ ] Spec moved to `specs/done/` (immutable there)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Criterion ↔ evidence table complete for CB-* **and** PB-* (UI: before/after screenshots, agent-captured, judged at SHIP)
+- [x] Spec moved to `specs/done/` (immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |

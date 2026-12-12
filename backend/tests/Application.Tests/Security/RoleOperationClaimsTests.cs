@@ -1,5 +1,6 @@
 using Application.Features.Customers.Constants;
 using Application.Features.Scorecard.Constants;
+using Application.Features.Targets.Constants;
 using Application.Services.Security;
 using Domain.Entities;
 
@@ -11,8 +12,23 @@ namespace Application.Tests.Security;
 /// </summary>
 public class RoleOperationClaimsTests
 {
+    /// <summary>Spec 0003 CB-1: the owner alone also sets targets ("Hedef koy/değiştir").</summary>
+    [Fact]
+    public void Owner_ReadsEverything_WritesCustomersAndTargets()
+    {
+        Assert.Equal(
+            [
+                CustomersOperationClaims.Read,
+                CustomersOperationClaims.Write,
+                ScorecardOperationClaims.Read,
+                TargetsOperationClaims.Write,
+            ],
+            RoleOperationClaims.NamesFor(UserRole.Owner).Order(StringComparer.Ordinal)
+        );
+    }
+
+    /// <summary>Spec 0003 PB-1: Sales and Finance keep exactly their spec 0001 claims.</summary>
     [Theory]
-    [InlineData(UserRole.Owner)]
     [InlineData(UserRole.Sales)]
     [InlineData(UserRole.Finance)]
     public void EditingRoles_ReadEverythingAndWriteCustomers(UserRole role)
@@ -21,6 +37,16 @@ public class RoleOperationClaimsTests
             [CustomersOperationClaims.Read, CustomersOperationClaims.Write, ScorecardOperationClaims.Read],
             RoleOperationClaims.NamesFor(role).Order(StringComparer.Ordinal)
         );
+    }
+
+    /// <summary>Spec 0003 PB-1: no role but the owner carries Targets.Write.</summary>
+    [Fact]
+    public void OnlyOwner_HasTargetsWrite()
+    {
+        UserRole[] holders = Enum.GetValues<UserRole>()
+            .Where(role => RoleOperationClaims.NamesFor(role).Contains(TargetsOperationClaims.Write))
+            .ToArray();
+        Assert.Equal([UserRole.Owner], holders);
     }
 
     [Fact]
